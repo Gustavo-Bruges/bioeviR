@@ -438,10 +438,31 @@ evi_network_proximity <- function(graph,
       .default       = "first"
     )
   )
+  g <- .evi_repair_edge_attrs(g)
 
   cli::cli_inform(
     "PPI network: {igraph::vcount(g)} nodes, {igraph::ecount(g)} edges."
   )
+  g
+}
+
+#' Restore edge attributes that `simplify()` collapsed to NULL
+#'
+#' `igraph::simplify()` drops the *value* of an edge attribute that is
+#' entirely `NA` while leaving its *name* registered. The result is a
+#' malformed graph: `as_data_frame()` reports the column in `names()` but
+#' `[[` returns `NULL`, which breaks `dplyr::bind_rows()` downstream.
+#' STRING leaves the subscores empty whenever it does not return them, so
+#' this is the common case, not an edge case.
+#' @noRd
+.evi_repair_edge_attrs <- function(g) {
+  n <- igraph::ecount(g)
+  for (a in igraph::edge_attr_names(g)) {
+    v <- igraph::edge_attr(g, a)
+    if (length(v) != n) {
+      g <- igraph::set_edge_attr(g, a, value = rep(NA_real_, n))
+    }
+  }
   g
 }
 

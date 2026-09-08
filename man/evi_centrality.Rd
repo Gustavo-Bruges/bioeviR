@@ -21,7 +21,15 @@ sorted by descending \code{degree}. Vertex attributes \code{node_type} and
 \description{
 Calculates degree, betweenness, closeness, eigenvector centrality and
 local clustering coefficient for all nodes. The graph is treated as
-undirected for all metrics.
+undirected and simple: parallel edges from different evidence layers
+between the same pair count once, so \code{degree} never exceeds the number
+of distinct neighbours.
+}
+\details{
+Distance-based metrics (betweenness, closeness) are topological, i.e.
+unweighted. Edge \code{weight} in bioeviR is a confidence score, where higher
+means stronger evidence; feeding it to igraph as a distance would make
+well-supported edges count as longer paths.
 }
 \examples{
 \dontrun{

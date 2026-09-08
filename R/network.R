@@ -56,6 +56,11 @@ evi_build_network <- function(ppi_graph      = NULL,
                                        "edge_type", "combined_score",
                                        "escore", "dscore", "tscore",
                                        "ascore", "nscore"))]
+    # A graph whose edge attribute was collapsed to NULL by simplify()
+    # yields a data frame with the column named but absent, which makes
+    # bind_rows() abort. Keep only columns that actually hold values.
+    el <- el[, vapply(el, function(x) length(x) == nrow(el), logical(1L)),
+             drop = FALSE]
     if (!"edge_type" %in% names(el)) el$edge_type <- "PPI"
     if (!"weight"    %in% names(el)) el$weight    <- 1.0
     el$evidence_source <- "STRING_v12"
@@ -162,7 +167,14 @@ evi_build_network <- function(ppi_graph      = NULL,
 #'
 #' Calculates degree, betweenness, closeness, eigenvector centrality and
 #' local clustering coefficient for all nodes. The graph is treated as
-#' undirected for all metrics.
+#' undirected and simple: parallel edges from different evidence layers
+#' between the same pair count once, so `degree` never exceeds the number
+#' of distinct neighbours.
+#'
+#' Distance-based metrics (betweenness, closeness) are topological, i.e.
+#' unweighted. Edge `weight` in bioeviR is a confidence score, where higher
+#' means stronger evidence; feeding it to igraph as a distance would make
+#' well-supported edges count as longer paths.
 #'
 #' @param graph An `igraph` object.
 #' @param normalize Logical. Normalize betweenness and closeness to
@@ -188,11 +200,11 @@ evi_centrality <- function(graph, normalize = TRUE) {
     return(.evi_empty_centrality_tibble())
   }
 
-  g_und <- igraph::as_undirected(graph, mode = "collapse")
+  g_und <- .evi_simple_undirected(graph)
 
   deg     <- igraph::degree(g_und)
-  btw     <- igraph::betweenness(g_und, normalized = normalize)
-  cls     <- igraph::closeness(g_und,   normalized = normalize)
+  btw     <- igraph::betweenness(g_und, normalized = normalize, weights = NA)
+  cls     <- igraph::closeness(g_und,   normalized = normalize, weights = NA)
   eig     <- tryCatch(
     igraph::eigen_centrality(g_und)$vector,
     error = function(e) rep(NA_real_, igraph::vcount(g_und))
@@ -260,7 +272,7 @@ evi_communities <- function(graph,
                 modularity = NA_real_, method = method))
   }
 
-  g_und <- igraph::as_undirected(graph, mode = "collapse")
+  g_und <- .evi_simple_undirected(graph)
 
   set.seed(seed)
   comm <- switch(method,
@@ -325,7 +337,7 @@ evi_topology <- function(graph,
     return(NULL)
   }
 
-  g_und <- igraph::as_undirected(graph, mode = "collapse")
+  g_und <- .evi_simple_undirected(graph)
   deg   <- igraph::degree(g_und)
 
   # --- Node metrics -------------------------------------------------------
@@ -342,8 +354,10 @@ evi_topology <- function(graph,
     density         = igraph::edge_density(g_und),
     avg_degree      = mean(deg),
     avg_clustering  = igraph::transitivity(g_und, type = "average"),
-    diameter        = igraph::diameter(g_und, unconnected = TRUE),
-    avg_path_length = igraph::mean_distance(g_und, unconnected = TRUE),
+    diameter        = igraph::diameter(g_und, unconnected = TRUE,
+                                       weights = NA),
+    avg_path_length = igraph::mean_distance(g_und, unconnected = TRUE,
+                                            weights = NA),
     n_components    = igraph::count_components(g_und),
     modularity      = comm$modularity,
     n_communities   = comm$n_communities
@@ -362,7 +376,7 @@ evi_topology <- function(graph,
     "  Density: {round(global['density'], 4)}",
     "  Communities ({community_method}): {comm$n_communities} (Q={round(comm$modularity, 3)})",
     "  Hub genes ({length(hubs)}): {paste(hubs, collapse = ', ')}",
-    "  Scale-free (R\u00b2>{sf$R_squared}): {sf$is_scale_free}"
+    "  Scale-free (R\u00b2={round(sf$R_squared, 3)}, threshold 0.85): {sf$is_scale_free}"
   ))
 
   list(
@@ -397,7 +411,7 @@ evi_topology <- function(graph,
 #' }
 evi_scale_free_test <- function(graph, plot = FALSE) {
   deg <- if (inherits(graph, "igraph")) {
-    igraph::degree(igraph::as_undirected(graph, mode = "collapse"))
+    igraph::degree(.evi_simple_undirected(graph))
   } else {
     as.numeric(graph)
   }
@@ -640,15 +654,15 @@ evi_export_tables <- function(net,
 .evi_attach_topology_attrs <- function(graph, add_topology,
                                         community_method) {
   g     <- graph
-  g_und <- igraph::as_undirected(g, mode = "collapse")
+  g_und <- .evi_simple_undirected(g)
 
   if (isTRUE(add_topology)) {
     igraph::V(g)$degree      <- igraph::degree(g_und)
     igraph::V(g)$betweenness <- round(
-      igraph::betweenness(g_und, normalized = TRUE), 6L
+      igraph::betweenness(g_und, normalized = TRUE, weights = NA), 6L
     )
     igraph::V(g)$closeness <- round(
-      igraph::closeness(g_und, normalized = TRUE), 6L
+      igraph::closeness(g_und, normalized = TRUE, weights = NA), 6L
     )
   }
 
@@ -689,6 +703,22 @@ evi_export_tables <- function(net,
     g <- igraph::set_edge_attr(g, clean, value = val)
   }
   g
+}
+
+#' Collapse a graph to a simple undirected graph for structural metrics
+#'
+#' `as_undirected(mode = "collapse")` only merges the two arcs of a directed
+#' pair; on a graph that is already undirected it leaves parallel edges in
+#' place. `evi_build_network()` returns exactly such a multigraph by default
+#' (one edge per evidence layer for the same gene pair), so degree, density,
+#' transitivity and path lengths must be computed on a simplified copy or
+#' they count the same relationship several times -- yielding, for instance,
+#' a density above 1.
+#' @noRd
+.evi_simple_undirected <- function(graph) {
+  g <- igraph::as_undirected(graph, mode = "collapse")
+  igraph::simplify(g, remove.multiple = TRUE, remove.loops = TRUE,
+                   edge.attr.comb = list(weight = "max", .default = "first"))
 }
 
 #' Empty centrality tibble with correct schema

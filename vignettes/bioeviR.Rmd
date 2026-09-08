@@ -9,130 +9,196 @@ vignette: >
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 90)
 ```
 
 ## Why bioeviR
 
-Biological network analysis usually means stitching together several
-heterogeneous resources — literature, protein–protein interactions,
-transcription factor binding sites, functional annotation. Done with ad hoc
-scripts, the resulting network is hard to reproduce and, more importantly,
-hard to audit: once the edges are merged, the origin of each one is lost.
+Biological network analysis means stitching together heterogeneous resources:
+literature, protein-protein interactions, transcription factor binding sites,
+functional annotation. Done with ad hoc scripts, the resulting network is hard
+to reproduce and, worse, hard to audit. Once the edges are merged, the origin
+of each one is gone.
 
-bioeviR keeps provenance as a first-class citizen. Every edge carries the
-evidence type, source database, confidence score and the context in which it
-was generated.
+bioeviR keeps provenance as a first-class citizen. Every edge carries its
+evidence type, source database, confidence score and a timestamp, and the
+whole construction is replayable.
 
-All chunks below are `eval = FALSE`: they query remote services (NCBI,
-STRING, UniProt, Ensembl) and would make the vignette build depend on network
-availability.
-
-## The evi_network object
-
-An `evi_network` is a container for a gene set and its evidence layers.
-
-```{r, eval = FALSE}
+```{r setup}
 library(bioeviR)
+```
 
-net <- evi_network(genes = c("TNF", "IL6", "STAT3", "NFKB1", "IL1B"))
+## The example network
+
+Every retrieval function in bioeviR queries a remote service, so this vignette
+does not build a network at knit time. It ships one instead: 22 genes chosen
+to span two biological modules, an inflammatory NF-kB / JAK-STAT core and a
+TGF-beta fibrotic arm.
+
+The acquisition code below is exactly what produced it
+(`data-raw/make_vignette_data.R` in the package sources), shown but not run:
+
+```{r acquisition, eval = FALSE}
+genes <- c(
+  "TNF", "IL1B", "IL6", "IL10", "NFKB1", "RELA", "TLR4", "MYD88",
+  "CXCL8", "CCL2", "PTGS2", "NLRP3", "CASP1",
+  "STAT3", "JAK2", "SOCS3",
+  "TGFB1", "SMAD3", "COL1A1", "ACTA2", "MMP9", "TIMP1"
+)
+
+abstracts <- evi_pubmed_search(genes, max_results = 80L)
+cooc      <- evi_cooccurrence(abstracts, genes = genes)
+ppi       <- evi_string_network(genes, score_threshold = 700L)
+go        <- evi_annotate_go(genes, namespace = "biological_process")
+uniprot   <- evi_annotate_uniprot(genes)
+```
+
+Everything from here on runs for real.
+
+```{r load}
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+net <- demo$net
 net
 ```
 
-Gene symbols are normalised (trimmed, upper-cased) and deduplicated on
-construction, so `"tnf"` and `" TNF "` collapse to a single `TNF`.
+## Provenance is the point
 
-Five layers are available and start empty: `literature`, `regulatory`,
-`ppi`, `functional` and `pharmacological`.
+The evidence log holds one row per edge, recording where it came from:
 
-## Adding evidence layers
-
-Each retrieval function returns a tibble or an `igraph`; `evi_add_layer()`
-attaches it and records the operation in the evidence log.
-
-```{r, eval = FALSE}
-# Literature co-occurrence from PubMed
-abstracts <- evi_pubmed_search(net$genes, retmax = 200)
-cooc      <- evi_cooccurrence(abstracts, genes = net$genes, normalize = TRUE)
-lit_edges <- evi_cooc_to_edges(cooc, min_score = 0.2)
-
-net <- evi_add_layer(net, "literature", data = abstracts, edges = lit_edges)
-
-# Protein-protein interactions from STRING
-ppi <- evi_string_network(net$genes, score_threshold = 700)
-net <- evi_add_layer(net, "ppi", data = ppi)
+```{r log}
+head(as.data.frame(net$evidence_log), 5)
 ```
 
-## Functional annotation
+Which lets you ask what the network is actually made of:
 
-```{r, eval = FALSE}
-go <- evi_annotate_go(net$genes, evidence_codes = c("EXP", "IDA", "IMP"))
-up <- evi_annotate_uniprot(net$genes)
-
-evi_go_summary(go, top_n = 10)
+```{r log-summary}
+table(net$evidence_log$evidence_type, net$evidence_log$evidence_source)
 ```
 
-## Regulatory layer
-
-Promoter sequences are pulled from the hg38 genome and scanned against
-JASPAR2024 position weight matrices.
-
-```{r, eval = FALSE}
-prom <- evi_get_promoters(net$genes, upstream = 2000, downstream = 200)
-grn  <- evi_scan_jaspar(prom, min_score = "85%")
-
-evi_tf_summary(grn)
-evi_shared_tfs(grn, min_targets = 2)
+```{r pair-counts, include = FALSE}
+n_edges <- nrow(net$evidence_log)
+n_pairs <- length(unique(paste(net$evidence_log$source,
+                              net$evidence_log$target)))
 ```
 
-## Building and analysing the integrated network
+Note that the `r n_edges` logged edges span only `r n_pairs` distinct gene
+pairs. That is deliberate: when a pair is supported by both literature and a
+protein interaction, bioeviR keeps both edges rather than merging them, so
+you can still tell corroborated relationships from single-source ones.
 
-```{r, eval = FALSE}
-net <- evi_build_network(net)
+```{r corroboration}
+pair  <- paste(net$evidence_log$source, net$evidence_log$target, sep = "--")
+n_src <- table(table(pair))
+n_src
+```
 
-evi_topology(net$graph)
-evi_centrality(net$graph)
-evi_communities(net$graph, method = "louvain")
+Edges supported by two independent layers are the ones a repurposing argument
+should lean on:
+
+```{r corroborated}
+corroborated <- names(which(table(pair) > 1))
+head(corroborated, 8)
+```
+
+## Topology
+
+Structural metrics treat the graph as simple and undirected: parallel edges
+from different layers count once, so `degree` cannot exceed the number of
+distinct neighbours.
+
+```{r topology}
+topo <- evi_topology(net$graph)
+round(topo$global, 3)
+```
+
+Distance-based metrics are topological rather than weighted. Edge `weight`
+here is a confidence score where higher means better evidence; handing it to
+igraph as a distance would make well-supported edges count as longer paths.
+
+```{r centrality}
+head(as.data.frame(evi_centrality(net$graph)), 8)
+```
+
+## Communities
+
+```{r communities}
+comm <- evi_communities(net$graph, method = "louvain")
+split(names(comm$membership), comm$membership)
+```
+
+## Scale-free check
+
+Small curated gene sets are not scale-free, and bioeviR says so rather than
+implying otherwise:
+
+```{r scalefree}
 evi_scale_free_test(net$graph)
 ```
 
-Every edge in `net$graph` retains its `evidence_type`, `source_db` and
-`confidence` attributes, and `net$evidence_log` records one row per
-retrieval operation, so the whole construction is auditable after the fact.
+A `r length(net$genes)`-gene panel picked from two pathways is dense and
+homogeneous by construction, so the degree distribution has no heavy tail to
+fit. The negative `gamma` is the tell: it is the negated slope of the
+log-log fit, so a genuine power law gives a positive value, and a negative
+one means the fit found no power law at all. The test is meaningful on
+networks built from thousands of genes, not on a demonstration set.
+
+## Functional annotation
+
+```{r go}
+evi_go_summary(demo$go, namespace = "biological_process", top_n = 8)
+```
+
+```{r uniprot}
+head(as.data.frame(demo$uniprot[, c("gene", "uniprot_id", "entry_name",
+                                    "length")]), 6)
+```
 
 ## Export
 
-```{r, eval = FALSE}
-evi_export_graphml(net$graph, file = "network.graphml")  # preferred for Cytoscape
-evi_export_gml(net$graph, file = "network.gml")
-evi_export_tables(net, dir = "output/")
+`evi_export_tables()` returns the analysis as plain tables, ready for a
+manuscript supplement:
+
+```{r export}
+tabs <- evi_export_tables(net, include = c("go", "uniprot", "evidence_log"))
+vapply(tabs, nrow, integer(1))
 ```
 
-## The whole thing in one call
+For Cytoscape, GraphML preserves typed attributes and is the better choice;
+GML is available for tools that require it.
 
-`evi_pipeline()` runs the layers you ask for and returns the assembled
-`evi_network`.
+```{r export-graphml}
+out <- file.path(tempdir(), "inflammation.graphml")
+evi_export_graphml(net$graph, file = out)
+file.exists(out)
+```
 
-```{r, eval = FALSE}
+## Reproducing the acquisition
+
+To rebuild the network from scratch, set a cache directory first so repeated
+runs do not re-query the same services:
+
+```{r options, eval = FALSE}
+evi_set_options(cache_enabled = TRUE, cache_dir = "~/.bioevir_cache")
+
 net <- evi_pipeline(
-  genes  = c("TNF", "IL6", "STAT3", "NFKB1", "IL1B"),
+  genes  = genes,
   layers = c("literature", "ppi", "functional")
 )
-
-summary(net)
 ```
 
-## Caching and options
+The regulatory layer additionally needs a reference genome and the JASPAR2024
+motif database, both suggested rather than required dependencies:
 
-Remote queries are memoised. Configure the cache and other defaults with:
-
-```{r, eval = FALSE}
-evi_set_options(cache_dir = tempdir(), verbose = TRUE)
-evi_get_option("cache_dir")
-evi_cache_clear()
+```{r regulatory, eval = FALSE}
+# BiocManager::install(c("BSgenome", "BSgenome.Hsapiens.UCSC.hg38", "JASPAR2024"))
+promoters <- evi_get_promoters(genes, upstream = 2000, downstream = 200)
+grn       <- evi_scan_jaspar(genes, promoters = promoters)
+evi_shared_tfs(grn, min_targets = 2)
 ```
 
 ## Session info
 
-```{r}
+```{r session}
 sessionInfo()
 ```
