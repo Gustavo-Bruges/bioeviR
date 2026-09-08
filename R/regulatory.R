@@ -1,0 +1,468 @@
+# -------------------------------------------------------------------------
+# bioeviR: módulo regulatorio
+# TF-target network via JASPAR2024 + biomaRt + BSgenome (hg38)
+# -------------------------------------------------------------------------
+
+# -------------------------------------------------------------------------
+# Promoter retrieval (public, cacheable)
+# -------------------------------------------------------------------------
+
+#' Retrieve promoter sequences for a gene list
+#'
+#' Fetches TSS coordinates from Ensembl BioMart and extracts promoter
+#' sequences from the hg38 genome (BSgenome). The function is exposed
+#' as a public API so callers can cache sequences and reuse them across
+#' multiple JASPAR scans without re-querying Ensembl.
+#'
+#' When multiple transcripts exist per gene, the longest protein-coding
+#' transcript is selected as a proxy for the canonical isoform.
+#'
+#' @param genes Character vector of HGNC gene symbols.
+#' @param upstream Integer. Bases upstream of TSS. Default `2000`.
+#' @param downstream Integer. Bases downstream of TSS. Default `200`.
+#' @param genome Character. BSgenome package name.
+#'   Default `"BSgenome.Hsapiens.UCSC.hg38"`.
+#'
+#' @return A named [Biostrings::DNAStringSet()] where names are HGNC
+#'   symbols. Genes with no retrievable sequence are silently omitted.
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' seqs <- evi_get_promoters(c("TNF", "IL6", "STAT3"))
+#' length(seqs)   # number of genes with sequences
+#' Biostrings::width(seqs)
+#' }
+evi_get_promoters <- function(genes,
+                               upstream   = 2000L,
+                               downstream = 200L,
+                               genome     = "BSgenome.Hsapiens.UCSC.hg38") {
+  genes <- .evi_validate_genes(genes)
+  .evi_check_deps(
+    c("biomaRt", "BSgenome", genome),
+    source = "Bioconductor"
+  )
+
+  cache_key <- paste0(
+    "promoters_",
+    paste(sort(tolower(genes)), collapse = "_"),
+    "_up", upstream, "_dn", downstream
+  )
+  if (nchar(cache_key) > 200L) {
+    cache_key <- paste0("promoters_", digest::digest(cache_key, algo = "md5"))
+  }
+
+  .evi_cache(cache_key, {
+    mart <- .evi_safe_call(
+      biomaRt::useEnsembl(biomart = "genes",
+                          dataset = "hsapiens_gene_ensembl")
+    )
+    if (is.null(mart)) {
+      cli::cli_abort("Could not connect to Ensembl BioMart.")
+    }
+
+    cli::cli_inform(
+      "Fetching TSS coordinates (hg38, TSS -{upstream}/+{downstream})..."
+    )
+
+    coords <- .evi_safe_call(
+      biomaRt::getBM(
+        attributes = c(
+          "hgnc_symbol",
+          "chromosome_name",
+          "transcript_start",
+          "transcript_end",
+          "strand",
+          "transcript_biotype"
+        ),
+        filters = "hgnc_symbol",
+        values  = genes,
+        mart    = mart
+      )
+    )
+
+    if (is.null(coords) || nrow(coords) == 0L) {
+      cli::cli_warn("No coordinates retrieved from BioMart.")
+      return(Biostrings::DNAStringSet())
+    }
+
+    # Keep protein-coding transcripts on standard chromosomes.
+    # Select the longest transcript per gene as canonical isoform proxy.
+    coords <- coords |>
+      dplyr::filter(
+        .data$transcript_biotype == "protein_coding",
+        grepl("^([0-9]{1,2}|X|Y)$", .data$chromosome_name)
+      ) |>
+      dplyr::mutate(
+        tx_length = abs(.data$transcript_end - .data$transcript_start)
+      ) |>
+      dplyr::group_by(.data$hgnc_symbol) |>
+      dplyr::slice_max(.data$tx_length, n = 1L, with_ties = FALSE) |>
+      dplyr::ungroup()
+
+    if (nrow(coords) == 0L) {
+      cli::cli_warn("No protein-coding transcripts on standard chromosomes.")
+      return(Biostrings::DNAStringSet())
+    }
+
+    genome_obj <- tryCatch(
+      get(genome, envir = asNamespace(genome)),
+      error = function(e) {
+        cli::cli_abort(
+          "Could not load genome object from package {.pkg {genome}}."
+        )
+      }
+    )
+
+    seqs <- purrr::map(seq_len(nrow(coords)), function(i) {
+      row        <- coords[i, ]
+      chr        <- paste0("chr", row$chromosome_name)
+      tss        <- row$transcript_start
+      strand_str <- if (row$strand == 1L) "+" else "-"
+
+      if (strand_str == "+") {
+        start_pos <- max(1L, tss - upstream)
+        end_pos   <- tss + downstream
+      } else {
+        start_pos <- max(1L, tss - downstream)
+        end_pos   <- tss + upstream
+      }
+
+      .evi_safe_call(
+        BSgenome::getSeq(
+          genome_obj,
+          names  = chr,
+          start  = start_pos,
+          end    = end_pos,
+          strand = strand_str
+        ),
+        gene   = row$hgnc_symbol,
+        silent = TRUE
+      )
+    })
+
+    valid  <- !vapply(seqs, is.null, logical(1L))
+    n_ok   <- sum(valid)
+    n_fail <- sum(!valid)
+
+    if (n_ok == 0L) {
+      cli::cli_warn("No promoter sequences could be retrieved.")
+      return(Biostrings::DNAStringSet())
+    }
+    if (n_fail > 0L) {
+      cli::cli_warn(
+        "{n_fail} gene{?s} failed sequence retrieval and will be excluded."
+      )
+    }
+
+    result        <- do.call(c, seqs[valid])
+    names(result) <- coords$hgnc_symbol[valid]
+
+    cli::cli_inform(
+      "Promoter sequences retrieved: {n_ok}/{nrow(coords)} genes."
+    )
+    result
+  })
+}
+
+# -------------------------------------------------------------------------
+# JASPAR2024 scan
+# -------------------------------------------------------------------------
+
+#' Scan JASPAR2024 TF binding sites in gene promoters
+#'
+#' Retrieves promoter sequences (via [evi_get_promoters()]) and scans
+#' them against the JASPAR2024 CORE vertebrates PWM collection using
+#' TFBSTools. Returns a tibble of TF-gene relationships filtered by
+#' minimum relative score.
+#'
+#' @param genes Character vector of HGNC gene symbols.
+#' @param upstream Integer. Bases upstream of TSS. Default `2000`.
+#' @param downstream Integer. Bases downstream of TSS. Default `200`.
+#' @param min_score Numeric. Minimum TFBS relative score percentage
+#'   (0-100). Default: `evi_get_option("jaspar_score")` (85).
+#' @param tax_group Character. JASPAR taxonomy group. Default
+#'   `"vertebrates"`.
+#' @param collection Character. JASPAR matrix collection. Default
+#'   `"CORE"`.
+#' @param promoters Named [Biostrings::DNAStringSet()] or `NULL`.
+#'   If provided, skips the BioMart/BSgenome step. Useful when sequences
+#'   have been pre-cached via [evi_get_promoters()].
+#'
+#' @return A [tibble::tibble()] with columns:
+#'   \describe{
+#'     \item{tf}{TF name from JASPAR.}
+#'     \item{tf_id}{JASPAR matrix ID (e.g. `"MA0107.1"`).}
+#'     \item{target_gene}{Target gene symbol.}
+#'     \item{score}{Absolute TFBS score.}
+#'     \item{rel_score}{Relative score as a proportion (0-1).}
+#'     \item{strand}{Strand of the binding site (`"+"` or `"-"`).}
+#'     \item{start}{Start position in the promoter window.}
+#'     \item{end}{End position in the promoter window.}
+#'   }
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' grn <- evi_scan_jaspar(
+#'   genes     = c("TNF", "IL6", "STAT3"),
+#'   min_score = 85
+#' )
+#'
+#' # Pre-cache promoters for multiple scans
+#' seqs <- evi_get_promoters(c("TNF", "IL6", "STAT3"))
+#' grn_85 <- evi_scan_jaspar(genes = c("TNF", "IL6", "STAT3"),
+#'                            min_score = 85, promoters = seqs)
+#' grn_90 <- evi_scan_jaspar(genes = c("TNF", "IL6", "STAT3"),
+#'                            min_score = 90, promoters = seqs)
+#' }
+evi_scan_jaspar <- function(genes,
+                             upstream   = 2000L,
+                             downstream = 200L,
+                             min_score  = evi_get_option("jaspar_score"),
+                             tax_group  = "vertebrates",
+                             collection = "CORE",
+                             promoters  = NULL) {
+  genes <- .evi_validate_genes(genes)
+  .evi_check_deps(
+    c("JASPAR2024", "TFBSTools"),
+    source = "Bioconductor"
+  )
+
+  if (is.null(promoters)) {
+    promoters <- evi_get_promoters(genes, upstream, downstream)
+  }
+
+  if (length(promoters) == 0L) {
+    cli::cli_warn("No promoter sequences available for JASPAR scan.")
+    return(.evi_empty_grn_tibble())
+  }
+
+  cli::cli_inform(
+    "Loading JASPAR2024 {collection} {tax_group} matrices..."
+  )
+  pfm_list <- .evi_safe_call(
+    JASPAR2024::getMatrixSet(
+      JASPAR2024::JASPAR2024,
+      opts = list(
+        collection = collection,
+        tax_group  = tax_group,
+        matrixtype = "PFM"
+      )
+    )
+  )
+  if (is.null(pfm_list) || length(pfm_list) == 0L) {
+    cli::cli_abort("Could not load JASPAR2024 matrices.")
+  }
+
+  pwm_list <- TFBSTools::toPWM(pfm_list)
+  cli::cli_inform(
+    "Scanning {length(pwm_list)} PWMs against {length(promoters)} promoter{?s} (min score {min_score}%)..."
+  )
+
+  hits <- .evi_safe_call(
+    TFBSTools::searchSeq(
+      pwm_list,
+      promoters,
+      min.score = paste0(min_score, "%"),
+      strand    = "*"
+    )
+  )
+
+  if (is.null(hits)) {
+    cli::cli_warn("JASPAR scan returned no results.")
+    return(.evi_empty_grn_tibble())
+  }
+
+  result <- .evi_hits_to_tibble(hits)
+
+  cli::cli_inform(
+    "TF-target scan complete: {nrow(result)} edges, {length(unique(result$tf))} unique TFs."
+  )
+  result
+}
+
+# -------------------------------------------------------------------------
+# GRN analysis utilities
+# -------------------------------------------------------------------------
+
+#' Find TFs shared between two target genes
+#'
+#' Filters a GRN tibble to identify transcription factors that have
+#' predicted binding sites in the promoters of both `gene1` and `gene2`.
+#'
+#' @param grn_table Tibble returned by [evi_scan_jaspar()].
+#' @param gene1 Character. First gene symbol.
+#' @param gene2 Character. Second gene symbol.
+#'
+#' @return A tibble of rows from `grn_table` where `tf` is shared
+#'   between both genes, sorted by descending `rel_score`.
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' grn <- evi_scan_jaspar(c("TNF", "IL6", "STAT3", "NFKB1"))
+#' evi_shared_tfs(grn, "TNF", "IL6")
+#' }
+evi_shared_tfs <- function(grn_table, gene1, gene2) {
+  g1   <- toupper(gene1)
+  g2   <- toupper(gene2)
+  tfs1 <- grn_table$tf[grn_table$target_gene == g1]
+  tfs2 <- grn_table$tf[grn_table$target_gene == g2]
+
+  shared <- intersect(tfs1, tfs2)
+  if (length(shared) == 0L) {
+    cli::cli_inform("No shared TFs found between {.val {g1}} and {.val {g2}}.")
+    return(.evi_empty_grn_tibble())
+  }
+
+  grn_table |>
+    dplyr::filter(
+      .data$tf          %in% shared,
+      .data$target_gene %in% c(g1, g2)
+    ) |>
+    dplyr::arrange(dplyr::desc(.data$rel_score))
+}
+
+#' Summarise TF regulon sizes from a GRN table
+#'
+#' Returns the number of target genes regulated by each TF, optionally
+#' filtered by a minimum relative score. Useful for identifying
+#' master regulators within the scanned gene set.
+#'
+#' @param grn_table Tibble returned by [evi_scan_jaspar()].
+#' @param min_rel_score Numeric. Minimum relative score (0-1) to include
+#'   a TF-target edge. Default `0`.
+#' @param top_n Integer. Number of top TFs to return. Default `20L`.
+#'
+#' @return A [tibble::tibble()] with columns `tf`, `tf_id`, `n_targets`,
+#'   `mean_rel_score`, sorted by descending `n_targets`.
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' grn <- evi_scan_jaspar(c("TNF", "IL6", "STAT3", "NFKB1", "IRF1"))
+#' evi_tf_summary(grn, top_n = 10)
+#' }
+evi_tf_summary <- function(grn_table, min_rel_score = 0, top_n = 20L) {
+  grn_table |>
+    dplyr::filter(.data$rel_score >= min_rel_score) |>
+    dplyr::group_by(.data$tf, .data$tf_id) |>
+    dplyr::summarise(
+      n_targets      = dplyr::n_distinct(.data$target_gene),
+      mean_rel_score = mean(.data$rel_score),
+      .groups        = "drop"
+    ) |>
+    dplyr::arrange(dplyr::desc(.data$n_targets)) |>
+    utils::head(top_n)
+}
+
+#' Convert a GRN tibble to a directed igraph
+#'
+#' Builds a directed TF -> gene graph from [evi_scan_jaspar()] output.
+#' Nodes that appear as both TF and target are assigned `node_type =
+#' "TF"` (TF role takes precedence).
+#'
+#' @param grn_table Tibble returned by [evi_scan_jaspar()].
+#' @param min_rel_score Numeric. Minimum relative score (0-1) threshold
+#'   for edge inclusion. Default `0`.
+#'
+#' @return A directed `igraph`. Vertex attributes: `name`, `node_type`
+#'   (`"TF"` or `"gene"`). Edge attributes: `weight` (rel_score),
+#'   `edge_type` (`"TF_target"`), `tf_id`, `strand`.
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' grn   <- evi_scan_jaspar(c("TNF", "IL6", "STAT3", "NFKB1"))
+#' g_grn <- evi_grn_to_graph(grn)
+#' igraph::vcount(g_grn)
+#' }
+evi_grn_to_graph <- function(grn_table, min_rel_score = 0) {
+  edges <- grn_table |>
+    dplyr::filter(.data$rel_score >= min_rel_score) |>
+    dplyr::transmute(
+      from      = .data$tf,
+      to        = .data$target_gene,
+      weight    = .data$rel_score,
+      edge_type = "TF_target",
+      tf_id     = .data$tf_id,
+      strand    = .data$strand
+    ) |>
+    dplyr::distinct()
+
+  if (nrow(edges) == 0L) {
+    return(igraph::make_empty_graph(n = 0L, directed = TRUE))
+  }
+
+  all_names <- unique(c(edges$from, edges$to))
+  tf_names  <- unique(edges$from)
+
+  node_df <- tibble::tibble(
+    name      = all_names,
+    # TF role takes precedence over gene role
+    node_type = dplyr::if_else(all_names %in% tf_names, "TF", "gene")
+  )
+
+  igraph::graph_from_data_frame(
+    d        = edges,
+    directed = TRUE,
+    vertices = node_df
+  )
+}
+
+# -------------------------------------------------------------------------
+# Helpers internos
+# -------------------------------------------------------------------------
+
+#' Convert TFBSTools SiteSetList to a tibble using direct slot access
+#'
+#' Extracts TF name, matrix ID, scores, strand and position from each
+#' SiteSet using TFBSTools accessors, which is faster than the
+#' as(h, "data.frame") coercion used in rbiopatterns.
+#'
+#' @noRd
+.evi_hits_to_tibble <- function(hits) {
+  gene_names <- names(hits)
+
+  purrr::map_dfr(gene_names, function(gene) {
+    site_set_list <- hits[[gene]]
+    if (is.null(site_set_list) || length(site_set_list) == 0L) {
+      return(NULL)
+    }
+
+    purrr::map_dfr(seq_along(site_set_list), function(i) {
+      ss <- site_set_list[[i]]
+
+      # Use TFBSTools accessors for fast extraction
+      n <- length(ss)
+      if (n == 0L) return(NULL)
+
+      tibble::tibble(
+        tf          = rep(TFBSTools::name(TFBSTools::Matrix(ss)), n),
+        tf_id       = rep(TFBSTools::ID(TFBSTools::Matrix(ss)), n),
+        target_gene = gene,
+        score       = TFBSTools::score(ss),
+        rel_score   = TFBSTools::relScore(ss),
+        strand      = as.character(BiocGenerics::strand(ss)),
+        start       = BiocGenerics::start(ss),
+        end         = BiocGenerics::end(ss)
+      )
+    })
+  })
+}
+
+#' Empty GRN tibble with correct schema
+#' @noRd
+.evi_empty_grn_tibble <- function() {
+  tibble::tibble(
+    tf          = character(),
+    tf_id       = character(),
+    target_gene = character(),
+    score       = numeric(),
+    rel_score   = numeric(),
+    strand      = character(),
+    start       = integer(),
+    end         = integer()
+  )
+}

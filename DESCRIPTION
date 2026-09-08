@@ -1,0 +1,55 @@
+Package: bioeviR
+Title: Biological Evidence Integration for Gene Regulatory Networks
+Version: 0.1.0
+Authors@R: person("Gustavo", "Bruges", email = "gbrug@unab.edu.co",
+    role = c("aut", "cre"),
+    comment = c(ORCID = "0000-0000-0000-0000"))
+Description: Reconstructs multilayer biological networks by integrating
+    heterogeneous evidence sources: PubMed literature mining, Gene Ontology,
+    UniProt, STRING protein-protein interactions (v12), JASPAR2024 transcription
+    factor binding sites, and pharmacological databases. Provides a composable
+    pipeline for systems biology, network pharmacology, and drug repurposing
+    workflows. Each edge in the final network retains full provenance metadata
+    (evidence type, source database, confidence score, timestamp).
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Depends:
+    R (>= 4.1.0)
+Imports:
+    rentrez (>= 1.2.3),
+    rbioapi (>= 0.8.0),
+    biomaRt (>= 2.50.0),
+    STRINGdb (>= 2.6.0),
+    JASPAR2024,
+    TFBSTools (>= 1.40.0),
+    BSgenome.Hsapiens.UCSC.hg38,
+    igraph (>= 1.5.0),
+    tidygraph (>= 1.2.0),
+    dplyr (>= 1.1.0),
+    tibble (>= 3.2.0),
+    purrr (>= 1.0.0),
+    httr2 (>= 0.2.3),
+    jsonlite (>= 1.8.0),
+    rlang (>= 1.1.0),
+    cli (>= 3.6.0),
+    memoise (>= 2.0.0),
+    xml2 (>= 1.3.0),
+    digest (>= 0.6.0),
+    BiocGenerics (>= 0.40.0),
+    Biostrings (>= 2.62.0),
+    BSgenome (>= 1.62.0)
+Suggests:
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown,
+    ggraph (>= 2.1.0),
+    ggplot2 (>= 3.4.0),
+    scales,
+    withr,
+    BiocManager
+VignetteBuilder: knitr
+URL: https://github.com/Gustavo-Bruges/bioeviR
+BugReports: https://github.com/Gustavo-Bruges/bioeviR/issues
+Config/testthat/edition: 3
