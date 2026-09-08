@@ -141,7 +141,7 @@ test_that(".evi_batch() splits correctly", {
   x      <- 1:45
   batches <- bioeviR:::.evi_batch(x, n = 20)
   expect_equal(length(batches), 3)
-  expect_equal(lengths(batches), c(20, 20, 5))
+  expect_equal(unname(lengths(batches)), c(20, 20, 5))
 })
 
 test_that("evi_set_options() sets and evi_get_option() retrieves", {

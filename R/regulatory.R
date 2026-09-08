@@ -251,9 +251,17 @@ evi_scan_jaspar <- function(genes,
   cli::cli_inform(
     "Loading JASPAR2024 {collection} {tax_group} matrices..."
   )
+  # JASPAR2024::JASPAR2024 is a constructor, not a data object, and
+  # getMatrixSet() has no method for the JASPAR2024 class (dispatch stops at
+  # JASPAR2022). db() yields the SQLite path, which the character method takes.
+  jaspar_db <- .evi_safe_call(JASPAR2024::db(JASPAR2024::JASPAR2024()))
+  if (is.null(jaspar_db)) {
+    cli::cli_abort("Could not resolve the JASPAR2024 database path.")
+  }
+
   pfm_list <- .evi_safe_call(
-    JASPAR2024::getMatrixSet(
-      JASPAR2024::JASPAR2024,
+    TFBSTools::getMatrixSet(
+      jaspar_db,
       opts = list(
         collection = collection,
         tax_group  = tax_group,
@@ -452,7 +460,7 @@ evi_grn_to_graph <- function(grn_table, min_rel_score = 0) {
         tf          = rep(TFBSTools::name(TFBSTools::Matrix(ss)), n),
         tf_id       = rep(TFBSTools::ID(TFBSTools::Matrix(ss)), n),
         target_gene = gene,
-        score       = TFBSTools::score(ss),
+        score       = BiocGenerics::score(ss),
         rel_score   = TFBSTools::relScore(ss),
         strand      = as.character(BiocGenerics::strand(ss)),
         start       = BiocGenerics::start(ss),

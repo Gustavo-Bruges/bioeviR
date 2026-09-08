@@ -161,7 +161,7 @@ test_that("evi_cooc_to_edges() output integrates with evi_edge()", {
     relationship     = "cooccurrence",
     evidence_type    = "literature",
     evidence_source  = "PubMed",
-    confidence_score = .evi_normalize(edges_raw$weight)
+    confidence_score = bioeviR:::.evi_normalize(edges_raw$weight)
   )
 
   expect_s3_class(evi_edges, "tbl_df")

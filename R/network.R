@@ -266,15 +266,9 @@ evi_communities <- function(graph,
   comm <- switch(method,
     louvain  = igraph::cluster_louvain(g_und),
     walktrap = igraph::cluster_walktrap(g_und),
-    leiden   = {
-      if (!requireNamespace("leiden", quietly = TRUE)) {
-        cli::cli_warn("Package 'leiden' not available; using louvain.")
-        method <- "louvain"
-        igraph::cluster_louvain(g_und)
-      } else {
-        igraph::cluster_leiden(g_und)
-      }
-    }
+    # cluster_leiden() ships with igraph itself; the standalone {leiden}
+    # package is unrelated and not needed here.
+    leiden   = igraph::cluster_leiden(g_und)
   )
 
   mem <- igraph::membership(comm)

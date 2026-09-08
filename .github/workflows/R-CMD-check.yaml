@@ -52,15 +52,14 @@ jobs:
             any::BiocManager
           needs: check
 
-      # BSgenome.Hsapiens.UCSC.hg38 is deliberately NOT installed here: it is
-      # ~800 MB, lives in Suggests, and the only tests that touch it are
-      # skip_on_cran(). Installing it would add ~10 min per platform.
+      # BSgenome.Hsapiens.UCSC.hg38 and JASPAR2024 are deliberately NOT
+      # installed here: they live in Suggests (the genome alone is ~800 MB)
+      # and the only tests that touch them are skip_on_cran().
       - name: Install Bioconductor dependencies
         run: |
           BiocManager::install(c(
             "biomaRt",
             "STRINGdb",
-            "JASPAR2024",
             "TFBSTools"
           ), ask = FALSE, update = FALSE)
         shell: Rscript {0}

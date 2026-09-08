@@ -60,8 +60,11 @@ evi_pubmed_search <- function(genes,
     }
   }
 
+  # The bar belongs to this frame, so the id must be passed explicitly:
+  # updating from inside the map() callback cannot look it up by frame.
+  pb <- NULL
   if (isTRUE(verbose)) {
-    cli::cli_progress_bar(
+    pb <- cli::cli_progress_bar(
       name  = "PubMed",
       total = length(genes),
       format = "{cli::pb_bar} {cli::pb_current}/{cli::pb_total} genes | ETA {cli::pb_eta}"
@@ -69,7 +72,7 @@ evi_pubmed_search <- function(genes,
   }
 
   results <- purrr::map_dfr(genes, function(gene) {
-    if (isTRUE(verbose)) cli::cli_progress_update()
+    if (!is.null(pb)) cli::cli_progress_update(id = pb)
 
     cache_key <- .evi_pubmed_cache_key(gene, mesh_terms, max_results, date_range)
 
@@ -78,7 +81,7 @@ evi_pubmed_search <- function(genes,
     })
   })
 
-  if (isTRUE(verbose)) cli::cli_progress_done()
+  if (!is.null(pb)) cli::cli_progress_done(id = pb)
 
   if (is.null(results) || nrow(results) == 0) {
     cli::cli_warn("No abstracts found for the provided genes.")
@@ -223,13 +226,15 @@ evi_cooc_to_edges <- function(cooc_mat, min_cooc = 1) {
 evi_mesh_terms <- function(genes, organism = "Homo sapiens") {
   genes <- .evi_validate_genes(genes)
 
-  cli::cli_progress_bar(
+  # The bar belongs to this frame, so the id must be passed explicitly:
+  # updating from inside the map() callback cannot look it up by frame.
+  pb <- cli::cli_progress_bar(
     name  = "MeSH (NCBI Gene)",
     total = length(genes)
   )
 
   results <- purrr::map_dfr(genes, function(g) {
-    cli::cli_progress_update()
+    cli::cli_progress_update(id = pb)
 
     cache_key <- paste0("mesh_", tolower(g), "_", gsub(" ", "_", organism))
 
@@ -257,7 +262,7 @@ evi_mesh_terms <- function(genes, organism = "Homo sapiens") {
     })
   })
 
-  cli::cli_progress_done()
+  cli::cli_progress_done(id = pb)
   if (is.null(results)) return(tibble::tibble(gene = character(),
                                                mesh_term = character()))
   results
@@ -287,12 +292,17 @@ evi_mesh_terms <- function(genes, organism = "Homo sapiens") {
 #'
 #' @noRd
 .evi_fetch_one_gene <- function(gene, max_results, mesh_terms, date_range) {
-  # Build query string
+  # Build query string.
+  # "[Gene Name]" is not a valid PubMed field tag: PubMed silently drops it
+  # and falls back to an unrestricted [All Fields] search. "[tiab]"
+  # (Title/Abstract) is the valid equivalent. The symbol must also be quoted,
+  # or PubMed's tokenizer splits it on punctuation and matches the fragments.
+  gene_term <- paste0('"', gene, '"[tiab]')
   if (!is.null(mesh_terms) && length(mesh_terms) > 0L) {
     mesh_str <- paste0('"', mesh_terms, '"[MeSH Terms]', collapse = " OR ")
-    query    <- paste0(gene, "[Gene Name] AND (", mesh_str, ")")
+    query    <- paste0(gene_term, " AND (", mesh_str, ")")
   } else {
-    query <- paste0(gene, "[Gene Name]")
+    query <- gene_term
   }
 
   # Build optional date args

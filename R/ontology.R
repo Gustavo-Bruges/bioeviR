@@ -29,6 +29,8 @@
 #'   Pass `NULL` to return all codes (default). Common values:
 #'   `c("EXP", "IDA", "IPI", "IMP", "IGI", "IEP")` for experimental
 #'   evidence only.
+#' @param verbose Logical. Show per-batch progress messages. Default:
+#'   `evi_get_option("verbose")`.
 #' @param batch_size Integer. Number of genes per BioMart query.
 #'   Default 50. Reduce if you experience frequent timeouts.
 #'
@@ -57,7 +59,8 @@ evi_annotate_go <- function(genes,
                                                  "molecular_function",
                                                  "cellular_component"),
                               evidence_codes = NULL,
-                              batch_size     = 50L) {
+                              batch_size     = 50L,
+                              verbose        = evi_get_option("verbose")) {
   genes <- .evi_validate_genes(genes)
 
   valid_ns <- c("biological_process", "molecular_function",
@@ -87,13 +90,17 @@ evi_annotate_go <- function(genes,
     }
 
     batches <- .evi_batch(genes, n = batch_size)
-    cli::cli_inform(
-      "Querying GO annotations ({length(genes)} genes, {length(batches)} batch{?es})..."
-    )
+    if (isTRUE(verbose)) {
+      cli::cli_inform(
+        "Querying GO annotations ({length(genes)} genes, {length(batches)} batch{?es})..."
+      )
+    }
 
     results <- purrr::map_dfr(seq_along(batches), function(i) {
       batch <- batches[[i]]
-      cli::cli_inform("  Batch {i}/{length(batches)}: {length(batch)} genes")
+      if (isTRUE(verbose)) {
+        cli::cli_inform("  Batch {i}/{length(batches)}: {length(batch)} genes")
+      }
 
       res <- .evi_safe_call(
         biomaRt::getBM(
@@ -128,7 +135,9 @@ evi_annotate_go <- function(genes,
       ) |>
       dplyr::filter(
         .data$go_id   != "",
-        .data$namespace %in% namespace
+        # Unquoted, `namespace` would resolve to the column under data
+        # masking, making the condition vacuously true.
+        .data$namespace %in% !!namespace
       ) |>
       dplyr::distinct()
 
@@ -136,7 +145,7 @@ evi_annotate_go <- function(genes,
       out <- dplyr::filter(out, .data$evidence_code %in% evidence_codes)
     }
 
-    cli::cli_inform(
+    if (isTRUE(verbose)) cli::cli_inform(
       "GO annotation complete: {nrow(out)} terms across {length(unique(out$gene))} genes."
     )
     out
@@ -229,50 +238,53 @@ evi_annotate_uniprot <- function(genes,
                                                "length", "cc_function")) {
   genes <- .evi_validate_genes(genes)
 
-  cli::cli_progress_bar(
+  # The bar belongs to this frame, so the id must be passed explicitly:
+  # updating from inside the map() callback cannot look it up by frame.
+  pb <- cli::cli_progress_bar(
     name   = "UniProt",
     total  = length(genes),
     format = "{cli::pb_bar} {cli::pb_current}/{cli::pb_total} | ETA {cli::pb_eta}"
   )
 
   results <- purrr::map_dfr(genes, function(g) {
-    cli::cli_progress_update()
+    cli::cli_progress_update(id = pb)
 
     cache_key <- paste0("uniprot_", tolower(g), "_", organism,
                         "_", as.integer(reviewed))
 
     .evi_cache(cache_key, {
       res <- .evi_safe_call(
-        rbioapi::rba_uniprot_search(
-          gene_exact = g,
+        # `organism` is an NCBI taxonomy ID, which rbioapi takes as `taxid`
+        # (its `organism` argument is the scientific name). It validates the
+        # class strictly, so the ID must be a double, not an integer.
+        rbioapi::rba_uniprot_proteins_search(
+          exact_gene = g,
           reviewed   = reviewed,
-          organism   = organism
+          taxid      = as.numeric(organism)
         ),
         gene = g
       )
-      if (is.null(res) || nrow(res) == 0L) return(NULL)
+      # The proteins endpoint returns an unnamed list of entries, not a
+      # data frame, so length() is the count and [[1]] the best hit.
+      if (is.null(res) || length(res) == 0L) return(NULL)
 
-      # Take the first (highest-scoring) hit
-      row <- res[1L, ]
+      entry <- res[[1L]]
 
       tibble::tibble(
         gene         = g,
-        uniprot_id   = .evi_uniprot_field(row, "primaryAccession"),
-        entry_name   = .evi_uniprot_field(row, "uniProtkbId"),
-        protein_name = .evi_uniprot_field(
-          row,
-          "proteinDescription.recommendedName.fullName.value"
-        ),
-        gene_names   = .evi_uniprot_field(row, "genes"),
-        organism     = .evi_uniprot_field(row, "organism.scientificName"),
+        uniprot_id   = .evi_uniprot_field(entry, "accession"),
+        entry_name   = .evi_uniprot_field(entry, "id"),
+        protein_name = .evi_uniprot_protein_name(entry),
+        gene_names   = .evi_uniprot_gene_names(entry),
+        organism     = .evi_uniprot_organism(entry),
         reviewed     = isTRUE(reviewed),
-        length       = .evi_uniprot_length(row),
-        function_cc  = .evi_uniprot_function(row)
+        length       = .evi_uniprot_length(entry),
+        function_cc  = .evi_uniprot_function(entry)
       )
     })
   })
 
-  cli::cli_progress_done()
+  cli::cli_progress_done(id = pb)
 
   if (is.null(results) || nrow(results) == 0L) {
     return(.empty_uniprot_tibble())
@@ -318,28 +330,84 @@ evi_merge_uniprot <- function(nodes, uniprot_ann) {
 # Helpers internos
 # -------------------------------------------------------------------------
 
-#' Safe field extractor for rbioapi UniProt response rows
+# The rbioapi proteins endpoint returns the UniProt "proteins API" schema,
+# which nests differently from the UniProtKB search API: `accession`/`id`
+# rather than `primaryAccession`/`uniProtkbId`, `protein$recommendedName`,
+# `organism$names` as a list of typed entries, `gene` as a list, and
+# comment blocks keyed by `type` (not `commentType`) holding `text`
+# (not `texts`).
+
+#' Safe top-level field extractor for a UniProt entry
 #' @noRd
-.evi_uniprot_field <- function(row, field) {
+.evi_uniprot_field <- function(entry, field) {
   tryCatch(
     {
-      val <- row[[field]]
+      val <- entry[[field]]
       if (is.null(val) || length(val) == 0L) return(NA_character_)
       if (is.list(val)) val <- val[[1L]]
-      as.character(val[[1L]])
+      as.character(val)[1L]
     },
     error = function(e) NA_character_
   )
 }
 
-#' Extract sequence length from UniProt response row
+#' Extract the recommended protein name
 #' @noRd
-.evi_uniprot_length <- function(row) {
+.evi_uniprot_protein_name <- function(entry) {
   tryCatch(
     {
-      val <- row[["sequence.length"]]
-      if (is.null(val)) return(NA_integer_)
-      as.integer(val[[1L]])
+      val <- entry$protein$recommendedName$fullName$value
+      if (is.null(val) || length(val) == 0L) return(NA_character_)
+      as.character(val)[1L]
+    },
+    error = function(e) NA_character_
+  )
+}
+
+#' Extract gene symbol plus synonyms as a comma-separated string
+#' @noRd
+.evi_uniprot_gene_names <- function(entry) {
+  tryCatch(
+    {
+      g <- entry$gene
+      if (is.null(g) || length(g) == 0L) return(NA_character_)
+      nms <- unlist(lapply(g, function(b) {
+        c(b$name$value, vapply(b$synonyms %||% list(),
+                               function(s) s$value %||% "",
+                               character(1L)))
+      }))
+      nms <- unique(nms[nzchar(nms)])
+      if (length(nms) == 0L) return(NA_character_)
+      paste(nms, collapse = ", ")
+    },
+    error = function(e) NA_character_
+  )
+}
+
+#' Extract the scientific organism name
+#' @noRd
+.evi_uniprot_organism <- function(entry) {
+  tryCatch(
+    {
+      nms <- entry$organism$names
+      if (is.null(nms) || length(nms) == 0L) return(NA_character_)
+      sci <- Filter(function(n) identical(n$type, "scientific"), nms)
+      val <- if (length(sci) > 0L) sci[[1L]]$value else nms[[1L]]$value
+      if (is.null(val)) return(NA_character_)
+      as.character(val)[1L]
+    },
+    error = function(e) NA_character_
+  )
+}
+
+#' Extract sequence length from a UniProt entry
+#' @noRd
+.evi_uniprot_length <- function(entry) {
+  tryCatch(
+    {
+      val <- entry$sequence$length
+      if (is.null(val) || length(val) == 0L) return(NA_integer_)
+      as.integer(val)[1L]
     },
     error = function(e) NA_integer_
   )
@@ -350,23 +418,19 @@ evi_merge_uniprot <- function(nodes, uniprot_ann) {
 #' UniProt 'cc_function' comes as a nested list in the rbioapi response.
 #' This helper flattens it to a single string.
 #' @noRd
-.evi_uniprot_function <- function(row) {
+.evi_uniprot_function <- function(entry) {
   tryCatch(
     {
-      cc <- row[["comments"]]
+      cc <- entry$comments
       if (is.null(cc) || length(cc) == 0L) return(NA_character_)
-      # Find the FUNCTION comment block
-      if (is.list(cc[[1L]])) {
-        blocks <- cc[[1L]]
-        func   <- Filter(function(b) identical(b$commentType, "FUNCTION"), blocks)
-        if (length(func) == 0L) return(NA_character_)
-        texts <- vapply(func, function(b) {
-          tryCatch(b$texts[[1L]]$value, error = function(e) "")
-        }, character(1L))
-        paste(texts[nzchar(texts)], collapse = " ")
-      } else {
-        NA_character_
-      }
+      func <- Filter(function(b) identical(b$type, "FUNCTION"), cc)
+      if (length(func) == 0L) return(NA_character_)
+      texts <- vapply(func, function(b) {
+        tryCatch(as.character(b$text[[1L]]$value)[1L], error = function(e) "")
+      }, character(1L))
+      texts <- texts[nzchar(texts) & !is.na(texts)]
+      if (length(texts) == 0L) return(NA_character_)
+      paste(texts, collapse = " ")
     },
     error = function(e) NA_character_
   )

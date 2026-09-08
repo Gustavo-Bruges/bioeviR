@@ -37,21 +37,18 @@ export(evi_topology)
 export(evi_validate)
 importFrom(BiocGenerics,
   end,
+  score,
   start,
   strand
 )
 importFrom(Biostrings,DNAStringSet)
-importFrom(JASPAR2024,
-  JASPAR2024,
-  getMatrixSet
-)
 importFrom(STRINGdb,STRINGdb)
 importFrom(TFBSTools,
   ID,
   Matrix,
+  getMatrixSet,
   name,
   relScore,
-  score,
   searchSeq,
   toPWM
 )
@@ -103,6 +100,7 @@ importFrom(igraph,
   as_undirected,
   betweenness,
   closeness,
+  cluster_leiden,
   cluster_louvain,
   cluster_walktrap,
   count_components,
@@ -135,8 +133,11 @@ importFrom(purrr,
   map,
   map_dfr
 )
-importFrom(rbioapi,rba_uniprot_search)
-importFrom(rlang,caller_env)
+importFrom(rbioapi,rba_uniprot_proteins_search)
+importFrom(rlang,
+  .data,
+  caller_env
+)
 importFrom(stats,
   coef,
   lm,

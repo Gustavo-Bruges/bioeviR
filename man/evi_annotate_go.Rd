@@ -9,7 +9,8 @@ evi_annotate_go(
   organism = "hsapiens_gene_ensembl",
   namespace = c("biological_process", "molecular_function", "cellular_component"),
   evidence_codes = NULL,
-  batch_size = 50L
+  batch_size = 50L,
+  verbose = evi_get_option("verbose")
 )
 }
 \arguments{
@@ -28,6 +29,9 @@ evidence only.}
 
 \item{batch_size}{Integer. Number of genes per BioMart query.
 Default 50. Reduce if you experience frequent timeouts.}
+
+\item{verbose}{Logical. Show per-batch progress messages. Default:
+\code{evi_get_option("verbose")}.}
 }
 \value{
 A \code{\link[tibble:tibble]{tibble::tibble()}} with columns:

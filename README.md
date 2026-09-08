@@ -32,7 +32,6 @@ if (!requireNamespace("BiocManager", quietly = TRUE))
 BiocManager::install(c(
   "biomaRt",
   "STRINGdb",
-  "JASPAR2024",
   "TFBSTools"
 ))
 
@@ -42,12 +41,13 @@ remotes::install_github("Gustavo-Bruges/bioeviR")
 
 ### Optional: the regulatory layer
 
-`evi_get_promoters()` and `evi_scan_jaspar()` need a reference genome, which
-is ~800 MB. It is a **suggested** dependency, so it is not installed with the
-package -- install it only if you use the regulatory layer:
+`evi_get_promoters()` and `evi_scan_jaspar()` need a reference genome (~800 MB)
+and the JASPAR2024 motif database. Both are **suggested** dependencies, so they
+are not installed with the package -- install them only if you use the
+regulatory layer:
 
 ```r
-BiocManager::install(c("BSgenome", "BSgenome.Hsapiens.UCSC.hg38"))
+BiocManager::install(c("BSgenome", "BSgenome.Hsapiens.UCSC.hg38", "JASPAR2024"))
 ```
 
 Alternatively, pass pre-computed promoter sequences to `evi_scan_jaspar()`

@@ -205,6 +205,7 @@ evi_validate <- function(x, call = rlang::caller_env()) {
 # Métodos S3
 # -------------------------------------------------------------------------
 
+#' @method print evi_network
 #' @export
 print.evi_network <- function(x, ...) {
   # cli emits through the condition system, which never reaches stdout.
@@ -251,13 +252,12 @@ print.evi_network <- function(x, ...) {
     }
   })
 
-  cat(out, sep = "
-")
-  cat("
-")
+  cat(out, sep = "\n")
+  cat("\n")
   invisible(x)
 }
 
+#' @method summary evi_network
 #' @export
 summary.evi_network <- function(object, ...) {
   cat("=== bioeviR :: evi_network summary ===\n\n")
