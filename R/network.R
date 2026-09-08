@@ -188,7 +188,7 @@ evi_centrality <- function(graph, normalize = TRUE) {
     return(.evi_empty_centrality_tibble())
   }
 
-  g_und <- igraph::as.undirected(graph, mode = "collapse")
+  g_und <- igraph::as_undirected(graph, mode = "collapse")
 
   deg     <- igraph::degree(g_und)
   btw     <- igraph::betweenness(g_und, normalized = normalize)
@@ -260,7 +260,7 @@ evi_communities <- function(graph,
                 modularity = NA_real_, method = method))
   }
 
-  g_und <- igraph::as.undirected(graph, mode = "collapse")
+  g_und <- igraph::as_undirected(graph, mode = "collapse")
 
   set.seed(seed)
   comm <- switch(method,
@@ -331,7 +331,7 @@ evi_topology <- function(graph,
     return(NULL)
   }
 
-  g_und <- igraph::as.undirected(graph, mode = "collapse")
+  g_und <- igraph::as_undirected(graph, mode = "collapse")
   deg   <- igraph::degree(g_und)
 
   # --- Node metrics -------------------------------------------------------
@@ -403,7 +403,7 @@ evi_topology <- function(graph,
 #' }
 evi_scale_free_test <- function(graph, plot = FALSE) {
   deg <- if (inherits(graph, "igraph")) {
-    igraph::degree(igraph::as.undirected(graph, mode = "collapse"))
+    igraph::degree(igraph::as_undirected(graph, mode = "collapse"))
   } else {
     as.numeric(graph)
   }
@@ -490,7 +490,10 @@ evi_export_gml <- function(graph,
   g <- .evi_attach_topology_attrs(graph, add_topology, community_method)
   g <- .evi_sanitize_gml_attrs(g)
 
-  igraph::write_graph(g, file = file, format = "gml")
+  igraph::write_graph(
+    g, file = file, format = "gml",
+    id = seq_len(igraph::vcount(g))
+  )
   if (!file.exists(file)) cli::cli_abort("Failed to write {.file {file}}.")
 
   cli::cli_inform(c(
@@ -643,7 +646,7 @@ evi_export_tables <- function(net,
 .evi_attach_topology_attrs <- function(graph, add_topology,
                                         community_method) {
   g     <- graph
-  g_und <- igraph::as.undirected(g, mode = "collapse")
+  g_und <- igraph::as_undirected(g, mode = "collapse")
 
   if (isTRUE(add_topology)) {
     igraph::V(g)$degree      <- igraph::degree(g_und)

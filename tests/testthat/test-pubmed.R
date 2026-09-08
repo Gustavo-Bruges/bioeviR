@@ -72,7 +72,7 @@ test_that("evi_cooccurrence() with normalize = TRUE returns values in [0, 1]", {
   )
   mat <- evi_cooccurrence(abs, genes = c("TNF", "IL6"), normalize = TRUE)
   expect_true(all(mat >= 0 & mat <= 1))
-  expect_equal(diag(mat), c(0, 0))
+  expect_equal(unname(diag(mat)), c(0, 0))
 })
 
 # ---- evi_cooc_to_edges() ------------------------------------------------

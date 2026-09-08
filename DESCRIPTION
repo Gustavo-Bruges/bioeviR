@@ -2,8 +2,7 @@ Package: bioeviR
 Title: Biological Evidence Integration for Gene Regulatory Networks
 Version: 0.1.0
 Authors@R: person("Gustavo", "Bruges", email = "gbrug@unab.edu.co",
-    role = c("aut", "cre"),
-    comment = c(ORCID = "0000-0000-0000-0000"))
+    role = c("aut", "cre"))
 Description: Reconstructs multilayer biological networks by integrating
     heterogeneous evidence sources: PubMed literature mining, Gene Ontology,
     UniProt, STRING protein-protein interactions (v12), JASPAR2024 transcription
@@ -14,7 +13,6 @@ Description: Reconstructs multilayer biological networks by integrating
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 Depends:
     R (>= 4.1.0)
 Imports:
@@ -25,7 +23,7 @@ Imports:
     JASPAR2024,
     TFBSTools (>= 1.40.0),
     BSgenome.Hsapiens.UCSC.hg38,
-    igraph (>= 1.5.0),
+    igraph (>= 2.1.0),
     tidygraph (>= 1.2.0),
     dplyr (>= 1.1.0),
     tibble (>= 3.2.0),
@@ -53,3 +51,4 @@ VignetteBuilder: knitr
 URL: https://github.com/Gustavo-Bruges/bioeviR
 BugReports: https://github.com/Gustavo-Bruges/bioeviR/issues
 Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0

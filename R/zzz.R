@@ -74,6 +74,8 @@ evi_set_options <- function(...) {
     args <- args[names(args) %in% valid]
   }
 
+  if (length(args) == 0L) return(invisible(NULL))
+
   opts <- stats::setNames(
     args,
     paste0("bioeviR.", names(args))

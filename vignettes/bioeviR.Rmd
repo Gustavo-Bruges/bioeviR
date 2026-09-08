@@ -1,0 +1,138 @@
+---
+title: "Getting started with bioeviR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with bioeviR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+## Why bioeviR
+
+Biological network analysis usually means stitching together several
+heterogeneous resources — literature, protein–protein interactions,
+transcription factor binding sites, functional annotation. Done with ad hoc
+scripts, the resulting network is hard to reproduce and, more importantly,
+hard to audit: once the edges are merged, the origin of each one is lost.
+
+bioeviR keeps provenance as a first-class citizen. Every edge carries the
+evidence type, source database, confidence score and the context in which it
+was generated.
+
+All chunks below are `eval = FALSE`: they query remote services (NCBI,
+STRING, UniProt, Ensembl) and would make the vignette build depend on network
+availability.
+
+## The evi_network object
+
+An `evi_network` is a container for a gene set and its evidence layers.
+
+```{r, eval = FALSE}
+library(bioeviR)
+
+net <- evi_network(genes = c("TNF", "IL6", "STAT3", "NFKB1", "IL1B"))
+net
+```
+
+Gene symbols are normalised (trimmed, upper-cased) and deduplicated on
+construction, so `"tnf"` and `" TNF "` collapse to a single `TNF`.
+
+Five layers are available and start empty: `literature`, `regulatory`,
+`ppi`, `functional` and `pharmacological`.
+
+## Adding evidence layers
+
+Each retrieval function returns a tibble or an `igraph`; `evi_add_layer()`
+attaches it and records the operation in the evidence log.
+
+```{r, eval = FALSE}
+# Literature co-occurrence from PubMed
+abstracts <- evi_pubmed_search(net$genes, retmax = 200)
+cooc      <- evi_cooccurrence(abstracts, genes = net$genes, normalize = TRUE)
+lit_edges <- evi_cooc_to_edges(cooc, min_score = 0.2)
+
+net <- evi_add_layer(net, "literature", data = abstracts, edges = lit_edges)
+
+# Protein-protein interactions from STRING
+ppi <- evi_string_network(net$genes, score_threshold = 700)
+net <- evi_add_layer(net, "ppi", data = ppi)
+```
+
+## Functional annotation
+
+```{r, eval = FALSE}
+go <- evi_annotate_go(net$genes, evidence_codes = c("EXP", "IDA", "IMP"))
+up <- evi_annotate_uniprot(net$genes)
+
+evi_go_summary(go, top_n = 10)
+```
+
+## Regulatory layer
+
+Promoter sequences are pulled from the hg38 genome and scanned against
+JASPAR2024 position weight matrices.
+
+```{r, eval = FALSE}
+prom <- evi_get_promoters(net$genes, upstream = 2000, downstream = 200)
+grn  <- evi_scan_jaspar(prom, min_score = "85%")
+
+evi_tf_summary(grn)
+evi_shared_tfs(grn, min_targets = 2)
+```
+
+## Building and analysing the integrated network
+
+```{r, eval = FALSE}
+net <- evi_build_network(net)
+
+evi_topology(net$graph)
+evi_centrality(net$graph)
+evi_communities(net$graph, method = "louvain")
+evi_scale_free_test(net$graph)
+```
+
+Every edge in `net$graph` retains its `evidence_type`, `source_db` and
+`confidence` attributes, and `net$evidence_log` records one row per
+retrieval operation, so the whole construction is auditable after the fact.
+
+## Export
+
+```{r, eval = FALSE}
+evi_export_graphml(net$graph, file = "network.graphml")  # preferred for Cytoscape
+evi_export_gml(net$graph, file = "network.gml")
+evi_export_tables(net, dir = "output/")
+```
+
+## The whole thing in one call
+
+`evi_pipeline()` runs the layers you ask for and returns the assembled
+`evi_network`.
+
+```{r, eval = FALSE}
+net <- evi_pipeline(
+  genes  = c("TNF", "IL6", "STAT3", "NFKB1", "IL1B"),
+  layers = c("literature", "ppi", "functional")
+)
+
+summary(net)
+```
+
+## Caching and options
+
+Remote queries are memoised. Configure the cache and other defaults with:
+
+```{r, eval = FALSE}
+evi_set_options(cache_dir = tempdir(), verbose = TRUE)
+evi_get_option("cache_dir")
+evi_cache_clear()
+```
+
+## Session info
+
+```{r}
+sessionInfo()
+```

@@ -207,45 +207,54 @@ evi_validate <- function(x, call = rlang::caller_env()) {
 
 #' @export
 print.evi_network <- function(x, ...) {
-  cli::cli_rule("bioeviR :: evi_network")
-  cli::cli_inform(c(
-    "ID:         {x$id}",
-    "Created:    {format(x$created_at, '%Y-%m-%d %H:%M:%S')}",
-    "Genes:      {length(x$genes)} ({paste(utils::head(x$genes, 5), collapse = ', ')}{if (length(x$genes) > 5) ', ...' else ''})"
-  ))
-
-  cli::cli_h3("Evidence layers")
-  layer_status <- vapply(names(x$layers), function(nm) {
-    l <- x$layers[[nm]]
-    if (is.null(l)) return("  [empty]")
-    if (inherits(l, "igraph")) {
-      return(sprintf("  igraph  | %d nodes, %d edges",
-                     igraph::vcount(l), igraph::ecount(l)))
-    }
-    if (is.data.frame(l)) {
-      return(sprintf("  tibble  | %d rows x %d cols", nrow(l), ncol(l)))
-    }
-    "  [present]"
-  }, character(1))
-
-  for (nm in names(layer_status)) {
-    cli::cli_inform("  {nm}: {layer_status[[nm]]}")
-  }
-
-  if (!is.null(x$graph)) {
-    cli::cli_h3("Integrated network")
-    cli::cli_inform(c(
-      "  Nodes:  {igraph::vcount(x$graph)}",
-      "  Edges:  {igraph::ecount(x$graph)}",
-      "  Evidence log: {nrow(x$evidence_log)} records"
+  # cli emits through the condition system, which never reaches stdout.
+  # cli_fmt() captures the styled output so print() can write it to stdout,
+  # as a print method must.
+  out <- cli::cli_fmt({
+    cli::cli_rule("bioeviR :: evi_network")
+    cli::cli_bullets(c(
+      "ID:         {x$id}",
+      "Created:    {format(x$created_at, '%Y-%m-%d %H:%M:%S')}",
+      "Genes:      {length(x$genes)} ({paste(utils::head(x$genes, 5), collapse = ', ')}{if (length(x$genes) > 5) ', ...' else ''})"
     ))
-  }
 
-  if (!is.null(x$topology)) {
-    cli::cli_h3("Topology")
-    cli::cli_inform("  Hubs: {paste(x$topology$hubs, collapse = ', ')}")
-  }
+    cli::cli_h3("Evidence layers")
+    layer_status <- vapply(names(x$layers), function(nm) {
+      l <- x$layers[[nm]]
+      if (is.null(l)) return("  [empty]")
+      if (inherits(l, "igraph")) {
+        return(sprintf("  igraph  | %d nodes, %d edges",
+                       igraph::vcount(l), igraph::ecount(l)))
+      }
+      if (is.data.frame(l)) {
+        return(sprintf("  tibble  | %d rows x %d cols", nrow(l), ncol(l)))
+      }
+      "  [present]"
+    }, character(1))
 
+    for (nm in names(layer_status)) {
+      cli::cli_text("  {nm}: {layer_status[[nm]]}")
+    }
+
+    if (!is.null(x$graph)) {
+      cli::cli_h3("Integrated network")
+      cli::cli_bullets(c(
+        "  Nodes:  {igraph::vcount(x$graph)}",
+        "  Edges:  {igraph::ecount(x$graph)}",
+        "  Evidence log: {nrow(x$evidence_log)} records"
+      ))
+    }
+
+    if (!is.null(x$topology)) {
+      cli::cli_h3("Topology")
+      cli::cli_text("  Hubs: {paste(x$topology$hubs, collapse = ', ')}")
+    }
+  })
+
+  cat(out, sep = "
+")
+  cat("
+")
   invisible(x)
 }
 
@@ -365,7 +374,7 @@ evi_add_layer <- function(net, layer, data, edges = NULL) {
   if (length(genes) == 0) {
     cli::cli_abort("{.arg genes} is empty.", call = call)
   }
-  genes_clean <- toupper(trimws(unique(genes)))
+  genes_clean <- unique(toupper(trimws(genes)))
   n_removed   <- length(genes) - length(genes_clean)
   if (n_removed > 0) {
     cli::cli_warn(

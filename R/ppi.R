@@ -327,7 +327,7 @@ evi_network_proximity <- function(graph,
     cli::cli_abort("{.arg graph} must be an igraph object.")
   }
 
-  g_und     <- igraph::as.undirected(graph, mode = "collapse")
+  g_und     <- igraph::as_undirected(graph, mode = "collapse")
   all_nodes <- igraph::V(g_und)$name
 
   targets_in  <- intersect(drug_targets,  all_nodes)

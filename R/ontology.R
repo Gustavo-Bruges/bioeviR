@@ -304,12 +304,14 @@ evi_merge_uniprot <- function(nodes, uniprot_ann) {
   if (!"symbol" %in% names(nodes)) {
     cli::cli_abort("{.arg nodes} must have a {.field symbol} column.")
   }
-  dplyr::left_join(
-    nodes,
-    uniprot_ann[, c("gene", "uniprot_id", "protein_name",
-                    "length", "function_cc")],
-    by = c("symbol" = "gene")
-  )
+  ann <- uniprot_ann[, c("gene", "uniprot_id", "protein_name",
+                         "length", "function_cc")]
+  # Drop placeholder columns already present in `nodes` so the join does
+  # not produce .x/.y suffixes; the annotation is authoritative.
+  collide <- intersect(setdiff(names(ann), "gene"), names(nodes))
+  if (length(collide) > 0L) nodes <- nodes[, setdiff(names(nodes), collide)]
+
+  dplyr::left_join(nodes, ann, by = c("symbol" = "gene"))
 }
 
 # -------------------------------------------------------------------------
