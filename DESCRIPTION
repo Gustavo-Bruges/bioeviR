@@ -1,8 +1,13 @@
 Package: bioeviR
 Title: Biological Evidence Integration for Gene Regulatory Networks
 Version: 0.1.0
-Authors@R: person("Gustavo", "Bruges", email = "gbrug@unab.edu.co",
-    role = c("aut", "cre"))
+Authors@R: c(
+    person("Gustavo", "Bruges", email = "gbrug@unab.edu.co",
+           role = c("aut", "cre", "cph"),
+           comment = c(ORCID = "0000-0001-8566-1868")),
+    person("Fernando", "Hern\u00e1ndez", email = "fernandoh76@gmail.com",
+           role = c("aut", "cph"),
+           comment = c(ORCID = "0000-0003-4988-1454")))
 Description: Reconstructs multilayer biological networks by integrating
     heterogeneous evidence sources: PubMed literature mining, Gene Ontology,
     UniProt, STRING protein-protein interactions (v12), JASPAR2024 transcription

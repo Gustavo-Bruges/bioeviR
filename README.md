@@ -187,14 +187,26 @@ evi_export_tables(net, include = c("go", "uniprot", "topology_nodes"))
 
 ---
 
+## Authors and contributors
+
+| | Role | ORCID |
+|---|---|---|
+| **Gustavo Bruges** | Author, maintainer, copyright holder | [0000-0001-8566-1868](https://orcid.org/0000-0001-8566-1868) |
+| **Fernando Hernández** | Author, copyright holder | [0000-0003-4988-1454](https://orcid.org/0000-0003-4988-1454) |
+
+Contributions are welcome. Please open an issue before submitting a pull
+request so the change can be discussed first.
+
+---
+
 ## Citation
 
-> Bruges G (2025). *bioeviR: Biological Evidence Integration for Gene
-> Regulatory Networks*. R package version 0.1.0.
+> Bruges G, Hernández F (2025). *bioeviR: Biological Evidence Integration
+> for Gene Regulatory Networks*. R package version 0.1.0.
 > https://github.com/Gustavo-Bruges/bioeviR
 
 ---
 
 ## License
 
-MIT © Gustavo Bruges
+MIT © Gustavo Bruges, Fernando Hernández
