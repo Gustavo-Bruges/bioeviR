@@ -69,7 +69,7 @@
   )
 }
 
-#' Normalize edge weights to [0, 1]
+#' Normalize edge weights to `[0, 1]`
 #' @noRd
 .evi_normalize <- function(x) {
   rng <- range(x, na.rm = TRUE)

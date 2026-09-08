@@ -35,6 +35,18 @@ multiple JASPAR scans without re-querying Ensembl.
 When multiple transcripts exist per gene, the longest protein-coding
 transcript is selected as a proxy for the canonical isoform.
 }
+\section{Genome package}{
+
+The genome package is in \code{Suggests}, not \code{Imports}, because it weighs
+roughly 800 MB and only the regulatory layer needs it. Install it before
+calling this function:
+\preformatted{
+BiocManager::install(c("BSgenome", "BSgenome.Hsapiens.UCSC.hg38"))
+}
+To avoid it altogether, pass pre-computed sequences to
+\code{\link[=evi_scan_jaspar]{evi_scan_jaspar()}} via its \code{promoters} argument.
+}
+
 \examples{
 \dontrun{
 seqs <- evi_get_promoters(c("TNF", "IL6", "STAT3"))

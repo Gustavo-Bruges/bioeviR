@@ -35,7 +35,6 @@ export(evi_string_network)
 export(evi_tf_summary)
 export(evi_topology)
 export(evi_validate)
-importFrom(BSgenome,getSeq)
 importFrom(BiocGenerics,
   end,
   start,

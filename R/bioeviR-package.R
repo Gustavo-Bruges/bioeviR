@@ -2,7 +2,6 @@
 "_PACKAGE"
 
 ## usethis namespace: start
-#' @importFrom BSgenome getSeq
 #' @importFrom BiocGenerics end
 #' @importFrom BiocGenerics start
 #' @importFrom BiocGenerics strand

@@ -34,21 +34,34 @@ jobs:
           r-version: ${{ matrix.config.r }}
           use-public-rspm: true
 
+      # dependencies: "hard" keeps pak from pulling every Suggests entry --
+      # notably BSgenome.Hsapiens.UCSC.hg38 (~800 MB). The soft dependencies
+      # that check actually needs are listed explicitly instead.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          dependencies: '"hard"'
           extra-packages: |
             any::rcmdcheck
-            BiocManager
+            any::testthat
+            any::knitr
+            any::rmarkdown
+            any::ggraph
+            any::ggplot2
+            any::scales
+            any::withr
+            any::BiocManager
           needs: check
 
+      # BSgenome.Hsapiens.UCSC.hg38 is deliberately NOT installed here: it is
+      # ~800 MB, lives in Suggests, and the only tests that touch it are
+      # skip_on_cran(). Installing it would add ~10 min per platform.
       - name: Install Bioconductor dependencies
         run: |
           BiocManager::install(c(
             "biomaRt",
             "STRINGdb",
             "JASPAR2024",
-            "TFBSTools",
-            "BSgenome.Hsapiens.UCSC.hg38"
+            "TFBSTools"
           ), ask = FALSE, update = FALSE)
         shell: Rscript {0}
 

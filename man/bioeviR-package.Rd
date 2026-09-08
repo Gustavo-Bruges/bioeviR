@@ -18,11 +18,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Gustavo Bruges \email{gbrug@unab.edu.co} (\href{https://orcid.org/0000-0000-0000-0000}{ORCID})
+\strong{Maintainer}: Gustavo Bruges \email{gbrug@unab.edu.co}
 
 Authors:
 \itemize{
-  \item Gustavo Bruges \email{gbrug@unab.edu.co} (\href{https://orcid.org/0000-0000-0000-0000}{ORCID})
+  \item Gustavo Bruges \email{gbrug@unab.edu.co}
 }
 
 }

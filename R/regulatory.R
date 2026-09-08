@@ -17,6 +17,16 @@
 #' When multiple transcripts exist per gene, the longest protein-coding
 #' transcript is selected as a proxy for the canonical isoform.
 #'
+#' @section Genome package:
+#' The genome package is in `Suggests`, not `Imports`, because it weighs
+#' roughly 800 MB and only the regulatory layer needs it. Install it before
+#' calling this function:
+#' \preformatted{
+#' BiocManager::install(c("BSgenome", "BSgenome.Hsapiens.UCSC.hg38"))
+#' }
+#' To avoid it altogether, pass pre-computed sequences to
+#' [evi_scan_jaspar()] via its `promoters` argument.
+#'
 #' @param genes Character vector of HGNC gene symbols.
 #' @param upstream Integer. Bases upstream of TSS. Default `2000`.
 #' @param downstream Integer. Bases downstream of TSS. Default `200`.

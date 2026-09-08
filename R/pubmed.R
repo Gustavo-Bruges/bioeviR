@@ -373,9 +373,9 @@ evi_mesh_terms <- function(genes, organism = "Homo sapiens") {
 
 #' Compute Jaccard similarity from a raw co-occurrence integer matrix
 #'
-#' Jaccard(i,j) = cooc[i,j] / (diag[i] + diag[j] - cooc[i,j])
-#' where diag[i] is the number of abstracts mentioning gene i alone
-#' (i.e., mat[i,i], which is always 0 in the current implementation).
+#' `Jaccard(i,j) = cooc[i,j] / (diag[i] + diag[j] - cooc[i,j])`
+#' where `diag[i]` is the number of abstracts mentioning gene i alone
+#' (i.e., `mat[i,i]`, which is always 0 in the current implementation).
 #'
 #' Note: because the diagonal is not populated in evi_cooccurrence(),
 #' self-mention counts are derived from the row sums as a proxy.
