@@ -176,10 +176,13 @@ test_that("evi_pubmed_search() returns correct schema for known genes", {
   skip_if_offline()
   skip_on_cran()
 
-  result <- evi_pubmed_search(
-    genes       = c("TNF", "IL6"),
-    max_results = 5L,
-    verbose     = FALSE
+  result <- evi_skip_if_service_down(
+    evi_pubmed_search(
+      genes       = c("TNF", "IL6"),
+      max_results = 5L,
+      verbose     = FALSE
+    ),
+    service = "PubMed"
   )
 
   expect_s3_class(result, "tbl_df")
@@ -236,7 +239,10 @@ test_that("evi_mesh_terms() returns correct schema", {
   skip_if_offline()
   skip_on_cran()
 
-  result <- evi_mesh_terms(c("TNF", "IL6"))
+  result <- evi_skip_if_service_down(
+    evi_mesh_terms(c("TNF", "IL6")),
+    service = "PubMed"
+  )
 
   expect_s3_class(result, "tbl_df")
   expect_named(result, c("gene", "mesh_term"))

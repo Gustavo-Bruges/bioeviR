@@ -118,20 +118,18 @@ test_that("evi_annotate_go() returns correct schema for known genes", {
   skip_if_offline()
   skip_on_cran()
 
-  go <- evi_annotate_go(
-    genes     = c("TNF", "IL6"),
-    namespace = "biological_process",
-    verbose   = FALSE
+  go <- evi_skip_if_service_down(
+    evi_annotate_go(
+      genes     = c("TNF", "IL6"),
+      namespace = "biological_process",
+      verbose   = FALSE
+    ),
+    service = "Ensembl BioMart"
   )
 
   expect_s3_class(go, "tbl_df")
   expect_named(go, c("gene", "go_id", "go_name", "namespace",
                      "evidence_code"))
-  # skip_if_offline() only proves *some* network exists. The Ensembl archive
-  # host that biomaRt queries times out on its own schedule, which returns an
-  # empty tibble with a warning rather than an error. Assert the schema, but
-  # do not turn an Ensembl outage into a package failure.
-  skip_if(nrow(go) == 0L, "Ensembl returned no rows (service unreachable)")
   expect_true(all(go$namespace == "biological_process"))
   expect_true(all(startsWith(go$go_id, "GO:")))
 })
@@ -155,7 +153,10 @@ test_that("evi_annotate_uniprot() returns correct schema for known genes", {
   skip_if_offline()
   skip_on_cran()
 
-  up <- evi_annotate_uniprot(c("TNF", "IL6"))
+  up <- evi_skip_if_service_down(
+    evi_annotate_uniprot(c("TNF", "IL6")),
+    service = "UniProt"
+  )
 
   expect_s3_class(up, "tbl_df")
   expect_named(up, c("gene", "uniprot_id", "entry_name", "protein_name",
