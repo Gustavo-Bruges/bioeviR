@@ -50,8 +50,8 @@ be merged directly with node tables.
 Results are cached when the cache is enabled.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 up <- evi_annotate_uniprot(c("TNF", "IL6", "STAT3"))
 up[, c("gene", "uniprot_id", "protein_name", "length")]
-}
+\dontshow{\}) # examplesIf}
 }

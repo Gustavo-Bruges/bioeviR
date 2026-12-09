@@ -38,13 +38,11 @@
 #'   }
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive()
 #' abs <- evi_pubmed_search(
 #'   genes      = c("TNF", "IL6", "STAT3"),
 #'   mesh_terms = "Inflammation"
 #' )
-#' }
 evi_pubmed_search <- function(genes,
                                max_results = evi_get_option("pubmed_max"),
                                mesh_terms  = NULL,
@@ -228,10 +226,8 @@ evi_cooc_to_edges <- function(cooc_mat, min_cooc = 1) {
 #' @return A [tibble::tibble()] with columns `gene` and `mesh_term`.
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive()
 #' mesh <- evi_mesh_terms(c("TNF", "IL6", "STAT3"))
-#' }
 evi_mesh_terms <- function(genes, organism = "Homo sapiens") {
   genes <- .evi_validate_genes(genes)
 

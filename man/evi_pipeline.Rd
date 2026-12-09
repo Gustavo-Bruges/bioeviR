@@ -52,7 +52,7 @@ the output of each step is stored in the corresponding layer slot and
 logged in \verb{$evidence_log}.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 genes <- c(
   "TNF", "IL6", "IL1B", "IL10", "IFNG",
   "STAT3", "STAT1", "NFKB1", "RELA", "IRF1",
@@ -71,5 +71,5 @@ net <- evi_pipeline(
   string_score = 700,
   jaspar_score = 85
 )
-}
+\dontshow{\}) # examplesIf}
 }

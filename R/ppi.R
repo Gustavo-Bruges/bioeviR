@@ -43,8 +43,7 @@
 #'   }
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive()
 #' g <- evi_string_network(
 #'   genes           = c("TNF", "IL6", "STAT3", "NFKB1"),
 #'   score_threshold = 700
@@ -52,8 +51,7 @@
 #' igraph::vcount(g)
 #' igraph::ecount(g)
 #' # Subset to experimental evidence only
-#' igraph::subgraph.edges(g, which(igraph::E(g)$escore >= 0.4))
-#' }
+#' igraph::subgraph_from_edges(g, which(igraph::E(g)$escore >= 0.4))
 evi_string_network <- function(genes,
                                 score_threshold = evi_get_option("string_score"),
                                 species         = 9606L,

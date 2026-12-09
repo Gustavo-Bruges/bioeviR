@@ -37,12 +37,10 @@
 #'   symbols. Genes with no retrievable sequence are silently omitted.
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive() && requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE)
 #' seqs <- evi_get_promoters(c("TNF", "IL6", "STAT3"))
 #' length(seqs)   # number of genes with sequences
 #' Biostrings::width(seqs)
-#' }
 evi_get_promoters <- function(genes,
                                upstream   = 2000L,
                                downstream = 200L,
@@ -212,8 +210,7 @@ evi_get_promoters <- function(genes,
 #'   }
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive() && requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE) && requireNamespace("JASPAR2024", quietly = TRUE)
 #' grn <- evi_scan_jaspar(
 #'   genes     = c("TNF", "IL6", "STAT3"),
 #'   min_score = 85
@@ -225,7 +222,6 @@ evi_get_promoters <- function(genes,
 #'                            min_score = 85, promoters = seqs)
 #' grn_90 <- evi_scan_jaspar(genes = c("TNF", "IL6", "STAT3"),
 #'                            min_score = 90, promoters = seqs)
-#' }
 evi_scan_jaspar <- function(genes,
                              upstream   = 2000L,
                              downstream = 200L,

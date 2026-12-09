@@ -31,8 +31,7 @@
 #'   graph, topology metrics, and a complete `evidence_log`.
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive()
 #' genes <- c(
 #'   "TNF", "IL6", "IL1B", "IL10", "IFNG",
 #'   "STAT3", "STAT1", "NFKB1", "RELA", "IRF1",
@@ -51,7 +50,6 @@
 #'   string_score = 700,
 #'   jaspar_score = 85
 #' )
-#' }
 evi_pipeline <- function(genes,
                           id               = NULL,
                           mesh_terms       = NULL,

@@ -48,10 +48,10 @@ extracts PubMed IDs, titles, and AbstractText nodes directly, which is
 more robust than the plain-text \code{rettype = "abstract"} approach.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 abs <- evi_pubmed_search(
   genes      = c("TNF", "IL6", "STAT3"),
   mesh_terms = "Inflammation"
 )
-}
+\dontshow{\}) # examplesIf}
 }

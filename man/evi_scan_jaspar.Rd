@@ -54,7 +54,7 @@ TFBSTools. Returns a tibble of TF-gene relationships filtered by
 minimum relative score.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive() && requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE) && requireNamespace("JASPAR2024", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 grn <- evi_scan_jaspar(
   genes     = c("TNF", "IL6", "STAT3"),
   min_score = 85
@@ -66,5 +66,5 @@ grn_85 <- evi_scan_jaspar(genes = c("TNF", "IL6", "STAT3"),
                            min_score = 85, promoters = seqs)
 grn_90 <- evi_scan_jaspar(genes = c("TNF", "IL6", "STAT3"),
                            min_score = 90, promoters = seqs)
-}
+\dontshow{\}) # examplesIf}
 }

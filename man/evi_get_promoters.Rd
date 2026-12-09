@@ -48,9 +48,9 @@ To avoid it altogether, pass pre-computed sequences to
 }
 
 \examples{
-\dontrun{
+\dontshow{if (interactive() && requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 seqs <- evi_get_promoters(c("TNF", "IL6", "STAT3"))
 length(seqs)   # number of genes with sequences
 Biostrings::width(seqs)
-}
+\dontshow{\}) # examplesIf}
 }

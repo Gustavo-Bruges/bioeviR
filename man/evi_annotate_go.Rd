@@ -54,11 +54,11 @@ do not abort the full run.
 Results are cached when \code{evi_set_options(cache_enabled = TRUE, cache_dir = "path")} is configured.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 go <- evi_annotate_go(
   genes          = c("TNF", "IL6", "STAT3"),
   namespace      = "biological_process",
   evidence_codes = c("EXP", "IDA", "IMP")
 )
-}
+\dontshow{\}) # examplesIf}
 }

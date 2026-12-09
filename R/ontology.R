@@ -45,14 +45,12 @@
 #'   }
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive()
 #' go <- evi_annotate_go(
 #'   genes          = c("TNF", "IL6", "STAT3"),
 #'   namespace      = "biological_process",
 #'   evidence_codes = c("EXP", "IDA", "IMP")
 #' )
-#' }
 evi_annotate_go <- function(genes,
                               organism       = "hsapiens_gene_ensembl",
                               namespace      = c("biological_process",
@@ -223,11 +221,9 @@ evi_go_summary <- function(go_ann,
 #'   }
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf interactive()
 #' up <- evi_annotate_uniprot(c("TNF", "IL6", "STAT3"))
 #' up[, c("gene", "uniprot_id", "protein_name", "length")]
-#' }
 evi_annotate_uniprot <- function(genes,
                                   organism = 9606L,
                                   reviewed = TRUE,

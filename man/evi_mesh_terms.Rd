@@ -21,7 +21,7 @@ associated aliases and designations that function as MeSH-adjacent
 annotations. Results are cached when the cache is enabled.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 mesh <- evi_mesh_terms(c("TNF", "IL6", "STAT3"))
-}
+\dontshow{\}) # examplesIf}
 }

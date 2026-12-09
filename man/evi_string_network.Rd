@@ -54,7 +54,7 @@ so the caller can apply secondary filters without rebuilding the graph.
 Results are cached when \code{evi_set_options(cache_enabled = TRUE, cache_dir = "path")} is configured.
 }
 \examples{
-\dontrun{
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
 g <- evi_string_network(
   genes           = c("TNF", "IL6", "STAT3", "NFKB1"),
   score_threshold = 700
@@ -62,6 +62,6 @@ g <- evi_string_network(
 igraph::vcount(g)
 igraph::ecount(g)
 # Subset to experimental evidence only
-igraph::subgraph.edges(g, which(igraph::E(g)$escore >= 0.4))
-}
+igraph::subgraph_from_edges(g, which(igraph::E(g)$escore >= 0.4))
+\dontshow{\}) # examplesIf}
 }
