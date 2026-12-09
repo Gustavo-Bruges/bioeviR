@@ -9,3 +9,5 @@
 ^data-raw$
 ^\.lintr$
 ^\.pre-commit-config\.yaml$
+^doc$
+^Meta$
