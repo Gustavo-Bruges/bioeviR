@@ -45,15 +45,17 @@ distance and a z-score relative to a null distribution of random
 node sets of the same sizes.
 }
 \examples{
-\dontrun{
-g <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1", "MMP9"))
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+# Proximity of a JAK2 inhibitor's target to an inflammatory gene module
 prox <- evi_network_proximity(
-  graph         = g,
-  drug_targets  = c("STAT3"),
-  disease_genes = c("TNF", "IL6", "NFKB1")
+  graph          = demo$net$graph,
+  drug_targets   = "JAK2",
+  disease_genes  = c("TNF", "IL6", "IL1B", "NFKB1"),
+  n_permutations = 200L
 )
+prox$distance
 prox$z_score
-}
 }
 \references{
 Guney E, et al. (2016). Network-based in silico drug efficacy screening.

@@ -32,8 +32,7 @@ means stronger evidence; feeding it to igraph as a distance would make
 well-supported edges count as longer paths.
 }
 \examples{
-\dontrun{
-g <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1"))
-evi_centrality(g)
-}
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+head(evi_centrality(demo$net$graph))
 }

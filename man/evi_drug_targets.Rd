@@ -41,16 +41,18 @@ target genes already present in the graph (direct targets) and optionally
 uses a \code{bridges} tibble to define indirect connections.
 }
 \examples{
-\dontrun{
-g_ppi <- evi_string_network(c("TNF", "IL6", "NOS2", "TGFB1"))
+demo  <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                             package = "bioeviR"))
+g_ppi <- demo$net$graph
 
 # Targets already in the network: just update node_type
-g_drug <- evi_drug_targets(g_ppi, drug_targets = c("NOS2"))
+g_drug <- evi_drug_targets(g_ppi, drug_targets = "PTGS2")
+table(igraph::V(g_drug)$node_type)
 
 # Targets outside the network with explicit bridge table
 bridges <- tibble::tibble(
   target = c("SIGMAR1", "SIGMAR1"),
-  gene   = c("NOS2",    "TGFB1")
+  gene   = c("TNF",     "TGFB1")
 )
 g_drug <- evi_drug_targets(
   g_ppi,
@@ -58,5 +60,5 @@ g_drug <- evi_drug_targets(
   interaction_score = 0.85,
   bridges           = bridges
 )
-}
+"SIGMAR1" \%in\% igraph::V(g_drug)$name
 }

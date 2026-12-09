@@ -43,11 +43,10 @@ Orchestrates \code{\link[=evi_centrality]{evi_centrality()}}, \code{\link[=evi_c
 hub detection and scale-free test into a single topology report.
 }
 \examples{
-\dontrun{
-g   <- evi_string_network(c("TNF","IL6","STAT3","NFKB1","MMP9","CCL2"))
-top <- evi_topology(g)
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+top <- evi_topology(demo$net$graph)
 top$hubs
 top$global
 top$communities$modularity
-}
 }

@@ -44,10 +44,10 @@ unless \code{simplify_multi = TRUE}, in which case the maximum-weight edge
 is retained and \code{edge_type} records the highest-confidence source.
 }
 \examples{
-\dontrun{
-g_ppi <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1"))
-g_net <- evi_build_network(ppi_graph = g_ppi)
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+# Literature layer only: gene pairs co-mentioned in at least 20 abstracts
+g_net <- evi_build_network(cooc_mat = demo$cooc, cooc_min = 20L)
 igraph::vcount(g_net)
 table(igraph::E(g_net)$edge_type)
-}
 }

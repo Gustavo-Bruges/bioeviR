@@ -31,10 +31,9 @@ Runs a community detection algorithm on the undirected version of the
 graph and returns the membership vector and modularity score.
 }
 \examples{
-\dontrun{
-g    <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1", "MMP9"))
-comm <- evi_communities(g, method = "louvain")
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+comm <- evi_communities(demo$net$graph, method = "louvain")
 comm$n_communities
 comm$modularity
-}
 }

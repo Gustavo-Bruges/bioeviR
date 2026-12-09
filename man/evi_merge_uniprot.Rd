@@ -22,9 +22,9 @@ tibble (following the \code{evi_node()} schema) on the \code{symbol} column.
 Adds \code{uniprot_id}, \code{protein_name}, and \code{function_cc} columns.
 }
 \examples{
-\dontrun{
+demo  <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                             package = "bioeviR"))
 nodes <- evi_node(symbol = c("TNF", "IL6", "STAT3"))
-up    <- evi_annotate_uniprot(nodes$symbol)
-nodes <- evi_merge_uniprot(nodes, up)
-}
+nodes <- evi_merge_uniprot(nodes, demo$uniprot)
+nodes[, c("symbol", "uniprot_id", "protein_name")]
 }

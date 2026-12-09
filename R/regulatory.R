@@ -318,10 +318,20 @@ evi_scan_jaspar <- function(genes,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' grn <- evi_scan_jaspar(c("TNF", "IL6", "STAT3", "NFKB1"))
+#' # A small GRN table in the format returned by evi_scan_jaspar()
+#' # (illustrative scores)
+#' grn <- tibble::tibble(
+#'   tf          = c("RELA", "RELA", "STAT3", "SP1", "SP1"),
+#'   tf_id       = c("MA0107.1", "MA0107.1", "MA0144.2", "MA0079.3",
+#'                   "MA0079.3"),
+#'   target_gene = c("TNF", "IL6", "IL6", "TNF", "IL6"),
+#'   score       = c(12.0, 11.5, 10.9, 10.8, 10.2),
+#'   rel_score   = c(0.92, 0.88, 0.87, 0.86, 0.85),
+#'   strand      = c("+", "-", "+", "+", "-"),
+#'   start       = c(150L, 200L, 310L, 100L, 420L),
+#'   end         = c(160L, 210L, 320L, 109L, 429L)
+#' )
 #' evi_shared_tfs(grn, "TNF", "IL6")
-#' }
 evi_shared_tfs <- function(grn_table, gene1, gene2) {
   g1   <- toupper(gene1)
   g2   <- toupper(gene2)
@@ -358,10 +368,21 @@ evi_shared_tfs <- function(grn_table, gene1, gene2) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' grn <- evi_scan_jaspar(c("TNF", "IL6", "STAT3", "NFKB1", "IRF1"))
+#' # A small GRN table in the format returned by evi_scan_jaspar()
+#' # (illustrative scores)
+#' grn <- tibble::tibble(
+#'   tf          = c("RELA", "RELA", "STAT3", "SP1", "SP1"),
+#'   tf_id       = c("MA0107.1", "MA0107.1", "MA0144.2", "MA0079.3",
+#'                   "MA0079.3"),
+#'   target_gene = c("TNF", "IL6", "IL6", "TNF", "IL6"),
+#'   score       = c(12.0, 11.5, 10.9, 10.8, 10.2),
+#'   rel_score   = c(0.92, 0.88, 0.87, 0.86, 0.85),
+#'   strand      = c("+", "-", "+", "+", "-"),
+#'   start       = c(150L, 200L, 310L, 100L, 420L),
+#'   end         = c(160L, 210L, 320L, 109L, 429L)
+#' )
 #' evi_tf_summary(grn, top_n = 10)
-#' }
+#' evi_tf_summary(grn, min_rel_score = 0.87)
 evi_tf_summary <- function(grn_table, min_rel_score = 0, top_n = 20L) {
   grn_table |>
     dplyr::filter(.data$rel_score >= min_rel_score) |>
@@ -391,11 +412,22 @@ evi_tf_summary <- function(grn_table, min_rel_score = 0, top_n = 20L) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' grn   <- evi_scan_jaspar(c("TNF", "IL6", "STAT3", "NFKB1"))
+#' # A small GRN table in the format returned by evi_scan_jaspar()
+#' # (illustrative scores)
+#' grn <- tibble::tibble(
+#'   tf          = c("RELA", "RELA", "STAT3", "SP1", "SP1"),
+#'   tf_id       = c("MA0107.1", "MA0107.1", "MA0144.2", "MA0079.3",
+#'                   "MA0079.3"),
+#'   target_gene = c("TNF", "IL6", "IL6", "TNF", "IL6"),
+#'   score       = c(12.0, 11.5, 10.9, 10.8, 10.2),
+#'   rel_score   = c(0.92, 0.88, 0.87, 0.86, 0.85),
+#'   strand      = c("+", "-", "+", "+", "-"),
+#'   start       = c(150L, 200L, 310L, 100L, 420L),
+#'   end         = c(160L, 210L, 320L, 109L, 429L)
+#' )
 #' g_grn <- evi_grn_to_graph(grn)
 #' igraph::vcount(g_grn)
-#' }
+#' table(igraph::V(g_grn)$node_type)
 evi_grn_to_graph <- function(grn_table, min_rel_score = 0) {
   edges <- grn_table |>
     dplyr::filter(.data$rel_score >= min_rel_score) |>

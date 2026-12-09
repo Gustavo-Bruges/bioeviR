@@ -24,8 +24,7 @@ sorted by descending count. Useful for a quick overview of the
 most represented biological processes before formal enrichment analysis.
 }
 \examples{
-\dontrun{
-go  <- evi_annotate_go(c("TNF", "IL6", "STAT3", "NFKB1"))
-top <- evi_go_summary(go, namespace = "biological_process", top_n = 15)
-}
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+evi_go_summary(demo$go, namespace = "biological_process", top_n = 10)
 }

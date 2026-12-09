@@ -313,11 +313,17 @@ summary.evi_network <- function(object, ...) {
 #' @return The updated `evi_network` object.
 #' @export
 #' @examples
-#' \dontrun{
-#' net   <- evi_network(genes = c("TNF", "IL6"))
-#' g_ppi <- evi_string_network(net$genes)
-#' net   <- evi_add_layer(net, "ppi", g_ppi)
-#' }
+#' net <- evi_network(genes = c("TNF", "IL6", "STAT3"))
+#' lit <- evi_edge(
+#'   source           = c("TNF", "IL6"),
+#'   target           = c("IL6", "STAT3"),
+#'   relationship     = "cooccurrence",
+#'   evidence_type    = "literature",
+#'   evidence_source  = "PubMed",
+#'   confidence_score = c(0.8, 0.6)
+#' )
+#' net <- evi_add_layer(net, "literature", data = lit, edges = lit)
+#' net$evidence_log
 evi_add_layer <- function(net, layer, data, edges = NULL) {
   evi_validate(net)
 

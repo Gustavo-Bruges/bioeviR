@@ -33,12 +33,12 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g_ppi <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1"))
-#' g_net <- evi_build_network(ppi_graph = g_ppi)
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' # Literature layer only: gene pairs co-mentioned in at least 20 abstracts
+#' g_net <- evi_build_network(cooc_mat = demo$cooc, cooc_min = 20L)
 #' igraph::vcount(g_net)
 #' table(igraph::E(g_net)$edge_type)
-#' }
 evi_build_network <- function(ppi_graph      = NULL,
                                grn_table      = NULL,
                                cooc_mat       = NULL,
@@ -187,10 +187,9 @@ evi_build_network <- function(ppi_graph      = NULL,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1"))
-#' evi_centrality(g)
-#' }
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' head(evi_centrality(demo$net$graph))
 evi_centrality <- function(graph, normalize = TRUE) {
   if (!inherits(graph, "igraph")) {
     cli::cli_abort("{.arg graph} must be an igraph object.")
@@ -253,12 +252,11 @@ evi_centrality <- function(graph, normalize = TRUE) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g    <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1", "MMP9"))
-#' comm <- evi_communities(g, method = "louvain")
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' comm <- evi_communities(demo$net$graph, method = "louvain")
 #' comm$n_communities
 #' comm$modularity
-#' }
 evi_communities <- function(graph,
                               method = c("louvain", "walktrap", "leiden"),
                               seed   = 42L) {
@@ -318,13 +316,12 @@ evi_communities <- function(graph,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g   <- evi_string_network(c("TNF","IL6","STAT3","NFKB1","MMP9","CCL2"))
-#' top <- evi_topology(g)
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' top <- evi_topology(demo$net$graph)
 #' top$hubs
 #' top$global
 #' top$communities$modularity
-#' }
 evi_topology <- function(graph,
                           community_method = "louvain",
                           normalize        = TRUE,
@@ -405,12 +402,15 @@ evi_topology <- function(graph,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g  <- evi_string_network(c("TNF","IL6","STAT3","NFKB1","MMP9","CCL2"))
-#' sf <- evi_scale_free_test(g)
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' # A 22-gene panel is far too small to be scale-free
+#' sf <- evi_scale_free_test(demo$net$graph)
 #' sf$R_squared
 #' sf$gamma
-#' }
+#'
+#' # A numeric degree vector works too
+#' evi_scale_free_test(igraph::degree(igraph::sample_pa(500, m = 2)))$gamma
 evi_scale_free_test <- function(graph, plot = FALSE) {
   deg <- if (inherits(graph, "igraph")) {
     igraph::degree(.evi_simple_undirected(graph))
@@ -474,10 +474,11 @@ evi_scale_free_test <- function(graph, plot = FALSE) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1"))
-#' evi_export_gml(g, file = "inflammation_ppi.gml")
-#' }
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' out <- tempfile(fileext = ".gml")
+#' evi_export_gml(demo$net$graph, file = out)
+#' file.exists(out)
 evi_export_gml <- function(graph,
                              file             = NULL,
                              add_topology     = TRUE,
@@ -530,10 +531,11 @@ evi_export_gml <- function(graph,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g <- evi_string_network(c("TNF", "IL6", "STAT3"))
-#' evi_export_graphml(g, file = "network.graphml")
-#' }
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' out <- tempfile(fileext = ".graphml")
+#' evi_export_graphml(demo$net$graph, file = out)
+#' file.exists(out)
 evi_export_graphml <- function(graph, file = NULL, overwrite = TRUE) {
   .evi_check_igraph(graph)
 
@@ -569,14 +571,18 @@ evi_export_graphml <- function(graph, file = NULL, overwrite = TRUE) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' tables <- evi_export_tables(net,
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' tables <- evi_export_tables(demo$net,
 #'   include = c("go", "uniprot", "topology_nodes"))
-#' lapply(names(tables), function(nm) {
-#'   write.csv(tables[[nm]],
-#'             file = paste0("bioeviR_", nm, ".csv"),
-#'             row.names = FALSE)
-#' })
+#' vapply(tables, nrow, integer(1))
+#'
+#' # Write each table to CSV, e.g. for a manuscript supplement
+#' out_dir <- tempdir()
+#' for (nm in names(tables)) {
+#'   utils::write.csv(tables[[nm]],
+#'                    file = file.path(out_dir, paste0("bioeviR_", nm, ".csv")),
+#'                    row.names = FALSE)
 #' }
 evi_export_tables <- function(net,
                                include = c("go", "uniprot", "grn",

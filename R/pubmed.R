@@ -113,11 +113,18 @@ evi_pubmed_search <- function(genes,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' abs <- evi_pubmed_search(c("TNF", "IL6", "STAT3", "NFKB1"))
-#' mat <- evi_cooccurrence(abs)
-#' mat["TNF", "IL6"]
-#' }
+#' # Abstracts in the format returned by evi_pubmed_search()
+#' abs <- tibble::tibble(
+#'   gene     = c("TNF", "TNF", "IL6"),
+#'   pmid     = c("101", "102", "103"),
+#'   title    = c("Paper A", "Paper B", "Paper C"),
+#'   abstract = c("TNF induces IL6 expression via NF-kB.",
+#'                "TNF and STAT3 cooperate in inflammation.",
+#'                "IL6 activates STAT3 signalling.")
+#' )
+#' mat <- evi_cooccurrence(abs, genes = c("TNF", "IL6", "STAT3"))
+#' mat
+#' evi_cooccurrence(abs, genes = c("TNF", "IL6", "STAT3"), normalize = TRUE)
 evi_cooccurrence <- function(abstracts, genes = NULL, normalize = FALSE) {
   if (is.null(genes)) genes <- unique(abstracts$gene)
   genes <- .evi_validate_genes(genes)
@@ -176,9 +183,10 @@ evi_cooccurrence <- function(abstracts, genes = NULL, normalize = FALSE) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' edges <- evi_cooc_to_edges(mat, min_cooc = 2)
-#' }
+#' demo  <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                              package = "bioeviR"))
+#' edges <- evi_cooc_to_edges(demo$cooc, min_cooc = 20)
+#' head(edges[order(-edges$weight), ])
 evi_cooc_to_edges <- function(cooc_mat, min_cooc = 1) {
   genes <- rownames(cooc_mat)
   n     <- length(genes)

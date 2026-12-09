@@ -42,8 +42,9 @@ The function returns the sanitized graph invisibly, enabling piping:
 \code{evi_export_gml(g, "net.gml") |> evi_topology()}.
 }
 \examples{
-\dontrun{
-g <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1"))
-evi_export_gml(g, file = "inflammation_ppi.gml")
-}
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+out <- tempfile(fileext = ".gml")
+evi_export_gml(demo$net$graph, file = out)
+file.exists(out)
 }

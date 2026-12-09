@@ -22,8 +22,18 @@ Filters a GRN tibble to identify transcription factors that have
 predicted binding sites in the promoters of both \code{gene1} and \code{gene2}.
 }
 \examples{
-\dontrun{
-grn <- evi_scan_jaspar(c("TNF", "IL6", "STAT3", "NFKB1"))
+# A small GRN table in the format returned by evi_scan_jaspar()
+# (illustrative scores)
+grn <- tibble::tibble(
+  tf          = c("RELA", "RELA", "STAT3", "SP1", "SP1"),
+  tf_id       = c("MA0107.1", "MA0107.1", "MA0144.2", "MA0079.3",
+                  "MA0079.3"),
+  target_gene = c("TNF", "IL6", "IL6", "TNF", "IL6"),
+  score       = c(12.0, 11.5, 10.9, 10.8, 10.2),
+  rel_score   = c(0.92, 0.88, 0.87, 0.86, 0.85),
+  strand      = c("+", "-", "+", "+", "-"),
+  start       = c(150L, 200L, 310L, 100L, 420L),
+  end         = c(160L, 210L, 320L, 109L, 429L)
+)
 evi_shared_tfs(grn, "TNF", "IL6")
-}
 }

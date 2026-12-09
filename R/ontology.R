@@ -168,10 +168,9 @@ evi_annotate_go <- function(genes,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' go  <- evi_annotate_go(c("TNF", "IL6", "STAT3", "NFKB1"))
-#' top <- evi_go_summary(go, namespace = "biological_process", top_n = 15)
-#' }
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' evi_go_summary(demo$go, namespace = "biological_process", top_n = 10)
 evi_go_summary <- function(go_ann,
                              namespace = "biological_process",
                              top_n     = 20L) {
@@ -307,11 +306,11 @@ evi_annotate_uniprot <- function(genes,
 #' @export
 #'
 #' @examples
-#' \dontrun{
+#' demo  <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                              package = "bioeviR"))
 #' nodes <- evi_node(symbol = c("TNF", "IL6", "STAT3"))
-#' up    <- evi_annotate_uniprot(nodes$symbol)
-#' nodes <- evi_merge_uniprot(nodes, up)
-#' }
+#' nodes <- evi_merge_uniprot(nodes, demo$uniprot)
+#' nodes[, c("symbol", "uniprot_id", "protein_name")]
 evi_merge_uniprot <- function(nodes, uniprot_ann) {
   if (!"symbol" %in% names(nodes)) {
     cli::cli_abort("{.arg nodes} must have a {.field symbol} column.")

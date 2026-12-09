@@ -26,9 +26,16 @@ abstracts mention both genes simultaneously (word-boundary match,
 case-insensitive). Optionally converts counts to Jaccard similarity.
 }
 \examples{
-\dontrun{
-abs <- evi_pubmed_search(c("TNF", "IL6", "STAT3", "NFKB1"))
-mat <- evi_cooccurrence(abs)
-mat["TNF", "IL6"]
-}
+# Abstracts in the format returned by evi_pubmed_search()
+abs <- tibble::tibble(
+  gene     = c("TNF", "TNF", "IL6"),
+  pmid     = c("101", "102", "103"),
+  title    = c("Paper A", "Paper B", "Paper C"),
+  abstract = c("TNF induces IL6 expression via NF-kB.",
+               "TNF and STAT3 cooperate in inflammation.",
+               "IL6 activates STAT3 signalling.")
+)
+mat <- evi_cooccurrence(abs, genes = c("TNF", "IL6", "STAT3"))
+mat
+evi_cooccurrence(abs, genes = c("TNF", "IL6", "STAT3"), normalize = TRUE)
 }

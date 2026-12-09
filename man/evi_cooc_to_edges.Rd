@@ -20,7 +20,8 @@ Extracts the upper triangle of a co-occurrence matrix and returns
 gene pairs with their co-occurrence weight.
 }
 \examples{
-\dontrun{
-edges <- evi_cooc_to_edges(mat, min_cooc = 2)
-}
+demo  <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                             package = "bioeviR"))
+edges <- evi_cooc_to_edges(demo$cooc, min_cooc = 20)
+head(edges[order(-edges$weight), ])
 }

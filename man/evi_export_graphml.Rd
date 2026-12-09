@@ -23,8 +23,9 @@ Cytoscape workflows that need typed attributes. All attributes are
 preserved without sanitization (GraphML supports typed values natively).
 }
 \examples{
-\dontrun{
-g <- evi_string_network(c("TNF", "IL6", "STAT3"))
-evi_export_graphml(g, file = "network.graphml")
-}
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+out <- tempfile(fileext = ".graphml")
+evi_export_graphml(demo$net$graph, file = out)
+file.exists(out)
 }

@@ -153,16 +153,18 @@ evi_string_network <- function(genes,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' g_ppi <- evi_string_network(c("TNF", "IL6", "NOS2", "TGFB1"))
+#' demo  <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                              package = "bioeviR"))
+#' g_ppi <- demo$net$graph
 #'
 #' # Targets already in the network: just update node_type
-#' g_drug <- evi_drug_targets(g_ppi, drug_targets = c("NOS2"))
+#' g_drug <- evi_drug_targets(g_ppi, drug_targets = "PTGS2")
+#' table(igraph::V(g_drug)$node_type)
 #'
 #' # Targets outside the network with explicit bridge table
 #' bridges <- tibble::tibble(
 #'   target = c("SIGMAR1", "SIGMAR1"),
-#'   gene   = c("NOS2",    "TGFB1")
+#'   gene   = c("TNF",     "TGFB1")
 #' )
 #' g_drug <- evi_drug_targets(
 #'   g_ppi,
@@ -170,7 +172,7 @@ evi_string_network <- function(genes,
 #'   interaction_score = 0.85,
 #'   bridges           = bridges
 #' )
-#' }
+#' "SIGMAR1" %in% igraph::V(g_drug)$name
 evi_drug_targets <- function(graph,
                               drug_targets,
                               interaction_score = 0.9,
@@ -311,15 +313,17 @@ evi_drug_targets <- function(graph,
 #' *Nature Communications*, 7, 10331. \doi{10.1038/ncomms10331}
 #'
 #' @examples
-#' \dontrun{
-#' g <- evi_string_network(c("TNF", "IL6", "STAT3", "NFKB1", "MMP9"))
+#' demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+#'                             package = "bioeviR"))
+#' # Proximity of a JAK2 inhibitor's target to an inflammatory gene module
 #' prox <- evi_network_proximity(
-#'   graph         = g,
-#'   drug_targets  = c("STAT3"),
-#'   disease_genes = c("TNF", "IL6", "NFKB1")
+#'   graph          = demo$net$graph,
+#'   drug_targets   = "JAK2",
+#'   disease_genes  = c("TNF", "IL6", "IL1B", "NFKB1"),
+#'   n_permutations = 200L
 #' )
+#' prox$distance
 #' prox$z_score
-#' }
 evi_network_proximity <- function(graph,
                                    drug_targets,
                                    disease_genes,

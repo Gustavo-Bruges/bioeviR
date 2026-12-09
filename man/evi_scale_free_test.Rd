@@ -23,10 +23,13 @@ Fits a linear model to the log-log degree distribution. Networks with
 consistent with scale-free topology.
 }
 \examples{
-\dontrun{
-g  <- evi_string_network(c("TNF","IL6","STAT3","NFKB1","MMP9","CCL2"))
-sf <- evi_scale_free_test(g)
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+# A 22-gene panel is far too small to be scale-free
+sf <- evi_scale_free_test(demo$net$graph)
 sf$R_squared
 sf$gamma
-}
+
+# A numeric degree vector works too
+evi_scale_free_test(igraph::degree(igraph::sample_pa(500, m = 2)))$gamma
 }

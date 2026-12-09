@@ -26,13 +26,17 @@ named list of tibbles. Each element can be written to CSV with
 \code{lapply(out, write.csv, row.names = FALSE)}.
 }
 \examples{
-\dontrun{
-tables <- evi_export_tables(net,
+demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
+                            package = "bioeviR"))
+tables <- evi_export_tables(demo$net,
   include = c("go", "uniprot", "topology_nodes"))
-lapply(names(tables), function(nm) {
-  write.csv(tables[[nm]],
-            file = paste0("bioeviR_", nm, ".csv"),
-            row.names = FALSE)
-})
+vapply(tables, nrow, integer(1))
+
+# Write each table to CSV, e.g. for a manuscript supplement
+out_dir <- tempdir()
+for (nm in names(tables)) {
+  utils::write.csv(tables[[nm]],
+                   file = file.path(out_dir, paste0("bioeviR_", nm, ".csv")),
+                   row.names = FALSE)
 }
 }
