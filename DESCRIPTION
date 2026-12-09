@@ -9,12 +9,16 @@ Authors@R: c(
            role = c("aut", "cph"),
            comment = c(ORCID = "0000-0003-4988-1454")))
 Description: Reconstructs multilayer biological networks by integrating
-    heterogeneous evidence sources: PubMed literature mining, Gene Ontology,
-    UniProt, STRING protein-protein interactions (v12), JASPAR2024 transcription
-    factor binding sites, and pharmacological databases. Provides a composable
-    pipeline for systems biology, network pharmacology, and drug repurposing
-    workflows. Each edge in the final network retains full provenance metadata
-    (evidence type, source database, confidence score, timestamp).
+    heterogeneous evidence sources: gene co-occurrence in 'PubMed' abstracts,
+    'Gene Ontology' and 'UniProt' annotation, 'STRING' v12 protein-protein
+    interactions (Szklarczyk et al. (2023) <doi:10.1093/nar/gkac1000>),
+    'JASPAR' 2024 transcription factor binding sites in promoter sequences
+    from 'Ensembl' (Rauluseviciute et al. (2024) <doi:10.1093/nar/gkad1059>),
+    and user-supplied drug targets. Provides a composable pipeline for systems
+    biology, network pharmacology and drug repurposing, including the network
+    proximity measure of Guney et al. (2016) <doi:10.1038/ncomms10331>. Each
+    edge in the final network retains full provenance metadata (evidence type,
+    source database, confidence score, timestamp).
 License: MIT + file LICENSE
 biocViews: Software, SystemsBiology, Network, NetworkInference,
     GraphAndNetwork, GeneRegulation, Annotation, Pharmacogenomics
