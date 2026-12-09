@@ -1,6 +1,6 @@
 Package: bioeviR
 Title: Biological Evidence Integration for Gene Regulatory Networks
-Version: 0.99.0
+Version: 0.1.0
 Authors@R: c(
     person("Gustavo", "Bruges", email = "gbrug@unab.edu.co",
            role = c("aut", "cre", "cph"),
@@ -21,7 +21,7 @@ biocViews: Software, SystemsBiology, Network, NetworkInference,
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:
-    R (>= 4.6.0)
+    R (>= 4.1.0)
 Imports:
     rentrez (>= 1.2.3),
     rbioapi (>= 0.8.0),

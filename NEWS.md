@@ -1,6 +1,6 @@
-# bioeviR 0.99.0
+# bioeviR 0.1.0
 
-* Initial Bioconductor submission.
+* Initial CRAN submission.
 
 ## New features
 
