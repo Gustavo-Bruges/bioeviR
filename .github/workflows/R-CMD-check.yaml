@@ -64,7 +64,16 @@ jobs:
           ), ask = FALSE, update = FALSE)
         shell: Rscript {0}
 
+      # The PDF manual is checked (no --no-manual), as CRAN does, so the
+      # runner needs LaTeX. TinyTeX ships without makeindex, which Rd2pdf
+      # needs to build the manual's index.
+      - uses: r-lib/actions/setup-tinytex@v2
+
+      - name: Install makeindex for the PDF manual
+        run: tlmgr install makeindex
+
       - uses: r-lib/actions/check-r-package@v2
         with:
+          args: 'c("--as-cran")'
           upload-snapshots: true
           error-on: '"error"'
