@@ -21,6 +21,13 @@
 
 ## Bug fixes
 
+* `evi_network_proximity()` now measures distances in edges. It used to pass
+  the edge `weight` (a confidence score) to igraph as a path length, so
+  well-supported interactions counted as longer paths and distances could
+  fall below 1. Distances, z-scores and p-values computed with earlier
+  development versions should be recomputed.
+* `evi_communities()` and `evi_network_proximity()` no longer reset the
+  caller's random seed; `seed` now applies only inside the call.
 * The PDF reference manual now builds: Unicode math symbols in the
   documentation of `evi_cooccurrence()` and `evi_scale_free_test()` were
   replaced with `\eqn{}`.

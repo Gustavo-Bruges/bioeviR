@@ -44,6 +44,11 @@ the proximity measure of Guney et al. (2016). Returns both the raw
 distance and a z-score relative to a null distribution of random
 node sets of the same sizes.
 }
+\details{
+Distances are topological: each edge counts as one step. Edge \code{weight}
+in bioeviR graphs is a confidence score (higher is better evidence), so
+it is not used as a path length.
+}
 \examples{
 demo <- readRDS(system.file("extdata", "inflammation_demo.rds",
                             package = "bioeviR"))

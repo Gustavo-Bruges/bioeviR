@@ -288,6 +288,10 @@ evi_drug_targets <- function(graph,
 #' distance and a z-score relative to a null distribution of random
 #' node sets of the same sizes.
 #'
+#' Distances are topological: each edge counts as one step. Edge `weight`
+#' in bioeviR graphs is a confidence score (higher is better evidence), so
+#' it is not used as a path length.
+#'
 #' @param graph An `igraph` object (typically from [evi_string_network()]).
 #' @param drug_targets Character vector of drug target gene symbols.
 #' @param disease_genes Character vector of disease gene symbols.
@@ -475,8 +479,11 @@ evi_network_proximity <- function(graph,
 #' Compute mean shortest path proximity between two node sets
 #' @noRd
 .evi_mean_proximity <- function(graph, set_a, set_b) {
-  # For each node in set_a, find minimum distance to any node in set_b
-  dists <- igraph::distances(graph, v = set_a, to = set_b)
+  # For each node in set_a, find minimum distance to any node in set_b.
+  # weights = NA: edge `weight` is a confidence score, not a length, and
+  # igraph would otherwise use it as one, making well-supported edges
+  # count as longer paths.
+  dists <- igraph::distances(graph, v = set_a, to = set_b, weights = NA)
   min_dists <- apply(dists, 1L, min)
   mean(min_dists[is.finite(min_dists)])
 }

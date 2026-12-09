@@ -119,6 +119,21 @@ test_that("evi_network_proximity() returns correct structure", {
   expect_true(result$p_value >= 0 & result$p_value <= 1)
 })
 
+test_that("evi_network_proximity() counts edges, not confidence weights", {
+  # Path A - B - C - D - E with confidence weights well below 1. Treating
+  # weight as a length would give A -> D = 0.3 instead of 3 steps.
+  g <- igraph::graph_from_data_frame(
+    d = data.frame(from   = c("A", "B", "C", "D"),
+                   to     = c("B", "C", "D", "E"),
+                   weight = c(0.1, 0.1, 0.1, 0.1)),
+    directed = FALSE
+  )
+  result <- evi_network_proximity(g, drug_targets = "A",
+                                  disease_genes = "D",
+                                  n_permutations = 20L)
+  expect_identical(result$distance, 3)
+})
+
 test_that("evi_network_proximity() leaves the caller's RNG state untouched", {
   g <- .make_test_graph()
   set.seed(1)
