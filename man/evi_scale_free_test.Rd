@@ -14,11 +14,12 @@ plot. Default \code{FALSE}.}
 }
 \value{
 A list with \code{R_squared}, \code{gamma} (power-law exponent, positive),
-and \code{is_scale_free} (logical, R² > 0.85).
+and \code{is_scale_free} (logical, \eqn{R^2 > 0.85}{R^2 > 0.85}).
 }
 \description{
 Fits a linear model to the log-log degree distribution. Networks with
-R² > 0.85 and a negative exponent γ in the range [2, 3] are
+\eqn{R^2 > 0.85}{R^2 > 0.85} and a negative exponent
+\eqn{\gamma}{gamma} in the range [2, 3] are
 consistent with scale-free topology.
 }
 \examples{

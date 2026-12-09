@@ -13,7 +13,8 @@ evi_cooccurrence(abstracts, genes = NULL, normalize = FALSE)
 uses all unique values in \code{abstracts$gene}.}
 
 \item{normalize}{Logical. If \code{TRUE}, returns Jaccard similarity
-(|A∩B| / |A∪B|) instead of raw counts. Default \code{FALSE}.}
+(\eqn{|A \cap B| / |A \cup B|}{|A and B| / |A or B|}) instead of raw
+counts. Default \code{FALSE}.}
 }
 \value{
 A named symmetric integer (or numeric, if normalized) matrix

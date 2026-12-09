@@ -105,7 +105,8 @@ evi_pubmed_search <- function(genes,
 #' @param genes Character vector of gene symbols to track. If `NULL`,
 #'   uses all unique values in `abstracts$gene`.
 #' @param normalize Logical. If `TRUE`, returns Jaccard similarity
-#'   (|A∩B| / |A∪B|) instead of raw counts. Default `FALSE`.
+#'   (\eqn{|A \cap B| / |A \cup B|}{|A and B| / |A or B|}) instead of raw
+#'   counts. Default `FALSE`.
 #'
 #' @return A named symmetric integer (or numeric, if normalized) matrix
 #'   of dimensions `length(genes) x length(genes)`.

@@ -391,7 +391,8 @@ evi_topology <- function(graph,
 #' Test for scale-free topology via power-law degree distribution
 #'
 #' Fits a linear model to the log-log degree distribution. Networks with
-#' R² > 0.85 and a negative exponent γ in the range \[2, 3\] are
+#' \eqn{R^2 > 0.85}{R^2 > 0.85} and a negative exponent
+#' \eqn{\gamma}{gamma} in the range \[2, 3\] are
 #' consistent with scale-free topology.
 #'
 #' @param graph An `igraph` object OR a numeric degree vector.
@@ -399,7 +400,7 @@ evi_topology <- function(graph,
 #'   plot. Default `FALSE`.
 #'
 #' @return A list with `R_squared`, `gamma` (power-law exponent, positive),
-#'   and `is_scale_free` (logical, R² > 0.85).
+#'   and `is_scale_free` (logical, \eqn{R^2 > 0.85}{R^2 > 0.85}).
 #' @export
 #'
 #' @examples
