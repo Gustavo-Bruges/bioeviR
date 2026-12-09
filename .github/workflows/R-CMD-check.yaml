@@ -15,8 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {os: ubuntu-latest,  r: 'release'}
-          - {os: ubuntu-latest,  r: 'devel'}
+          # manual: true builds the PDF manual, as CRAN does. Only on Linux:
+          # the manual depends on the Rd files and LaTeX, not on the OS, and
+          # tlmgr has hung for hours on the Windows runner.
+          - {os: ubuntu-latest,  r: 'release', manual: true}
+          - {os: ubuntu-latest,  r: 'devel',   manual: true}
           - {os: macos-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
 
@@ -64,16 +67,19 @@ jobs:
           ), ask = FALSE, update = FALSE)
         shell: Rscript {0}
 
-      # The PDF manual is checked (no --no-manual), as CRAN does, so the
-      # runner needs LaTeX. TinyTeX ships without makeindex, which Rd2pdf
-      # needs to build the manual's index.
+      # Jobs that check the PDF manual need LaTeX. TinyTeX ships without
+      # makeindex, which Rd2pdf needs to build the manual's index.
       - uses: r-lib/actions/setup-tinytex@v2
+        if: matrix.config.manual
+        timeout-minutes: 10
 
       - name: Install makeindex for the PDF manual
+        if: matrix.config.manual
+        timeout-minutes: 5
         run: tlmgr install makeindex
 
       - uses: r-lib/actions/check-r-package@v2
         with:
-          args: 'c("--as-cran")'
+          args: ${{ matrix.config.manual && 'c("--as-cran")' || 'c("--no-manual", "--as-cran")' }}
           upload-snapshots: true
           error-on: '"error"'
