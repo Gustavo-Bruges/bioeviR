@@ -119,6 +119,26 @@ test_that("evi_network_proximity() returns correct structure", {
   expect_true(result$p_value >= 0 & result$p_value <= 1)
 })
 
+test_that("evi_network_proximity() leaves the caller's RNG state untouched", {
+  g <- .make_test_graph()
+  set.seed(1)
+  before <- get(".Random.seed", envir = globalenv())
+  evi_network_proximity(g, drug_targets = "STAT3",
+                        disease_genes = c("TNF", "IL6"),
+                        n_permutations = 50L, seed = 42L)
+  expect_identical(get(".Random.seed", envir = globalenv()), before)
+})
+
+test_that("evi_network_proximity() is reproducible for a given seed", {
+  g   <- .make_test_graph()
+  run <- function() {
+    evi_network_proximity(g, drug_targets = "STAT3",
+                          disease_genes = c("TNF", "IL6"),
+                          n_permutations = 50L, seed = 7L)
+  }
+  expect_identical(run(), run())
+})
+
 test_that("evi_network_proximity() errors when targets not in graph", {
   g <- .make_test_graph()
   expect_error(

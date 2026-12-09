@@ -292,6 +292,8 @@ evi_drug_targets <- function(graph,
 #' @param n_permutations Integer. Number of random permutations for
 #'   z-score calculation. Default `1000L`.
 #' @param seed Integer. Random seed for reproducibility. Default `42L`.
+#'   The seed applies only inside this call: the caller's random number
+#'   stream is restored on exit.
 #'
 #' @return A named list with:
 #'   \describe{
@@ -342,7 +344,7 @@ evi_network_proximity <- function(graph,
 
   observed <- .evi_mean_proximity(g_und, targets_in, disease_in)
 
-  set.seed(seed)
+  withr::local_seed(seed)
   n_nodes <- igraph::vcount(g_und)
   nt      <- length(targets_in)
   nd      <- length(disease_in)

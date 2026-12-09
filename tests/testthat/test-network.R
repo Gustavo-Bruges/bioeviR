@@ -149,6 +149,21 @@ test_that("evi_communities() returns correct structure", {
   expect_true(cm$n_communities >= 1L)
 })
 
+test_that("evi_communities() leaves the caller's RNG state untouched", {
+  g <- .make_ppi()
+  set.seed(1)
+  before <- get(".Random.seed", envir = globalenv())
+  evi_communities(g, method = "louvain", seed = 42L)
+  expect_identical(get(".Random.seed", envir = globalenv()), before)
+})
+
+test_that("evi_communities() is reproducible for a given seed", {
+  g  <- .make_ppi()
+  m1 <- evi_communities(g, method = "louvain", seed = 7L)$membership
+  m2 <- evi_communities(g, method = "louvain", seed = 7L)$membership
+  expect_identical(m1, m2)
+})
+
 test_that("evi_communities() walktrap runs without error", {
   g  <- .make_ppi()
   cm <- evi_communities(g, method = "walktrap")

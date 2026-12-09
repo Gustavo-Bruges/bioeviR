@@ -14,7 +14,8 @@ evi_communities(graph, method = c("louvain", "walktrap", "leiden"), seed = 42L)
 the \code{leiden} package; falls back to \code{"louvain"} if unavailable.}
 
 \item{seed}{Integer. Random seed for reproducible Louvain/Leiden runs.
-Default \code{42L}.}
+Default \code{42L}. The seed applies only inside this call: the caller's
+random number stream is restored on exit.}
 }
 \value{
 A named list with:

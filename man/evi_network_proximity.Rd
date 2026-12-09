@@ -22,7 +22,9 @@ evi_network_proximity(
 \item{n_permutations}{Integer. Number of random permutations for
 z-score calculation. Default \code{1000L}.}
 
-\item{seed}{Integer. Random seed for reproducibility. Default \code{42L}.}
+\item{seed}{Integer. Random seed for reproducibility. Default \code{42L}.
+The seed applies only inside this call: the caller's random number
+stream is restored on exit.}
 }
 \value{
 A named list with:

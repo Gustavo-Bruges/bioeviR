@@ -240,7 +240,8 @@ evi_centrality <- function(graph, normalize = TRUE) {
 #'   `"walktrap"`, `"leiden"`. Default `"louvain"`. `"leiden"` requires
 #'   the `leiden` package; falls back to `"louvain"` if unavailable.
 #' @param seed Integer. Random seed for reproducible Louvain/Leiden runs.
-#'   Default `42L`.
+#'   Default `42L`. The seed applies only inside this call: the caller's
+#'   random number stream is restored on exit.
 #'
 #' @return A named list with:
 #'   \describe{
@@ -274,7 +275,7 @@ evi_communities <- function(graph,
 
   g_und <- .evi_simple_undirected(graph)
 
-  set.seed(seed)
+  withr::local_seed(seed)
   comm <- switch(method,
     louvain  = igraph::cluster_louvain(g_und),
     walktrap = igraph::cluster_walktrap(g_und),
