@@ -131,6 +131,13 @@
 }
 
 #' Clear all cached results
+#'
+#' Deletes every `.rds` file in the cache directory set with
+#' [evi_set_options()]. Does nothing if no cache directory is configured
+#' or the cache is already empty.
+#'
+#' @return `NULL`, invisibly. Called for its side effect of deleting the
+#'   cached files.
 #' @export
 #' @examples
 #' evi_cache_clear()

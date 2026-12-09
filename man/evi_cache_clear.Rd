@@ -6,8 +6,14 @@
 \usage{
 evi_cache_clear()
 }
+\value{
+\code{NULL}, invisibly. Called for its side effect of deleting the
+cached files.
+}
 \description{
-Clear all cached results
+Deletes every \code{.rds} file in the cache directory set with
+\code{\link[=evi_set_options]{evi_set_options()}}. Does nothing if no cache directory is configured
+or the cache is already empty.
 }
 \examples{
 evi_cache_clear()
