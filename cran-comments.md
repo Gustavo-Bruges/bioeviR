@@ -12,13 +12,27 @@
   * ubuntu-latest, R release and R devel, `--as-cran`, including the PDF
     manual.
   * macOS-latest and windows-latest, R release, `--as-cran --no-manual`.
+* win-builder: R-devel (2026-12-09 r91045 ucrt), Windows Server 2022.
+  1 note: new submission and the possibly misspelled words below.
+* R-hub: linux (R-devel), windows (R-devel), macos-arm64 (R-devel) and
+  ubuntu-next. Status: OK on all four.
 
 ## Notes for the reviewers
 
 ### Possibly misspelled words in DESCRIPTION
 
-Szklarczyk, Rauluseviciute and Guney are the surnames of the first authors
-of the references cited with DOIs in the Description field.
+* Szklarczyk, Rauluseviciute and Guney are the surnames of the first
+  authors of the references cited with DOIs in the Description field, and
+  "et al." belongs to those citations.
+* "multilayer" (a network with several evidence layers) and "composable"
+  (pipeline steps that can be run independently) are used in their
+  technical sense.
+
+### JASPAR2024 not available on win-builder
+
+win-builder reports JASPAR2024 (Suggests) as not available for checking.
+The code that uses it checks `requireNamespace()` first, and the tests
+that need it use `skip_if_not_installed()`.
 
 ### Bioconductor dependencies
 
