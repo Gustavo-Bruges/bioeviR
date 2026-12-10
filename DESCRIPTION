@@ -2,7 +2,7 @@ Package: bioeviR
 Title: Biological Evidence Integration for Gene Regulatory Networks
 Version: 0.1.0
 Authors@R: c(
-    person("Gustavo", "Bruges", email = "gbrug@unab.edu.co",
+    person("Gustavo", "Bruges", email = "gbruges@gmail.com",
            role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0001-8566-1868")),
     person("Fernando", "Hern\u00e1ndez", email = "fernandoh76@gmail.com",
