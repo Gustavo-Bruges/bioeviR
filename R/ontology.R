@@ -269,10 +269,10 @@ evi_annotate_uniprot <- function(genes,
         gene = g
       )
       # The proteins endpoint returns an unnamed list of entries, not a
-      # data frame, so length() is the count and [[1]] the best hit.
+      # data frame, so length() is the count.
       if (is.null(res) || length(res) == 0L) return(NULL)
 
-      entry <- res[[1L]]
+      entry <- .evi_uniprot_canonical(res)
 
       tibble::tibble(
         gene         = g,
@@ -340,6 +340,23 @@ evi_merge_uniprot <- function(nodes, uniprot_ann) {
 # `organism$names` as a list of typed entries, `gene` as a list, and
 # comment blocks keyed by `type` (not `commentType`) holding `text`
 # (not `texts`).
+
+#' Pick the canonical entry from a UniProt proteins search
+#'
+#' The proteins endpoint returns isoforms as separate entries, and often
+#' lists them first: STAT3 comes back as P40763-2, P40763-3, P40763.
+#' Isoform accessions carry a `-n` suffix; the canonical entry's accession
+#' does not. Falls back to the first entry when no canonical one is listed.
+#'
+#' @param entries List of entries returned by
+#'   `rbioapi::rba_uniprot_proteins_search()`.
+#' @noRd
+.evi_uniprot_canonical <- function(entries) {
+  acc <- vapply(entries, .evi_uniprot_field, character(1L),
+                field = "accession")
+  canonical <- which(!is.na(acc) & !grepl("-", acc, fixed = TRUE))
+  entries[[if (length(canonical) > 0L) canonical[1L] else 1L]]
+}
 
 #' Safe top-level field extractor for a UniProt entry
 #' @noRd

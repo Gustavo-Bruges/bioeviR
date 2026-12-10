@@ -83,6 +83,27 @@ test_that(".evi_uniprot_length() returns NA_integer on missing field", {
   expect_equal(bioeviR:::.evi_uniprot_length(row), NA_integer_)
 })
 
+test_that(".evi_uniprot_canonical() skips isoforms listed first", {
+  # Order in which the proteins endpoint returns STAT3
+  entries <- list(list(accession = "P40763-2", id = "STAT3_HUMAN"),
+                  list(accession = "P40763-3", id = "STAT3_HUMAN"),
+                  list(accession = "P40763",   id = "STAT3_HUMAN"))
+  expect_identical(bioeviR:::.evi_uniprot_canonical(entries)$accession,
+                   "P40763")
+})
+
+test_that(".evi_uniprot_canonical() keeps a lone canonical entry", {
+  entries <- list(list(accession = "P01375", id = "TNFA_HUMAN"))
+  expect_identical(bioeviR:::.evi_uniprot_canonical(entries)$accession,
+                   "P01375")
+})
+
+test_that(".evi_uniprot_canonical() falls back to the first entry", {
+  entries <- list(list(accession = "P40763-2"), list(accession = "P40763-3"))
+  expect_identical(bioeviR:::.evi_uniprot_canonical(entries)$accession,
+                   "P40763-2")
+})
+
 # ---- evi_merge_uniprot() ------------------------------------------------
 
 test_that("evi_merge_uniprot() joins correctly on symbol", {
@@ -168,6 +189,20 @@ test_that("evi_annotate_uniprot() returns correct schema for known genes", {
                   startsWith(up$uniprot_id, "Q")))
   expect_true(all(up$reviewed))
   expect_true(all(!is.na(up$length) & up$length > 0L))
+})
+
+test_that("evi_annotate_uniprot() returns canonical entries, not isoforms", {
+  skip_if_offline()
+  skip_on_cran()
+
+  # UniProt lists the isoforms of STAT3 and NFKB1 before the canonical
+  # entry; TNF and IL6 above have none, so they cannot catch this.
+  up <- evi_skip_if_service_down(
+    evi_annotate_uniprot(c("STAT3", "NFKB1")),
+    service = "UniProt"
+  )
+  expect_identical(up$uniprot_id[match(c("STAT3", "NFKB1"), up$gene)],
+                   c("P40763", "P19838"))
 })
 
 test_that("evi_annotate_uniprot() returns empty tibble for nonsense gene", {

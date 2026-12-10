@@ -38,6 +38,11 @@
 * `evi_get_promoters()` combined the promoters with `c()`, which joins
   DNAString objects into a single sequence; it now returns one sequence per
   gene in a DNAStringSet.
+* `evi_annotate_uniprot()` returned isoforms instead of the canonical
+  entry for many genes: it took the first entry from UniProt, which often
+  lists isoforms first (STAT3 got P40763-2 rather than P40763). It now
+  picks the entry whose accession has no isoform suffix. The demo network
+  in `inst/extdata` had isoforms for 6 of its 22 genes and was updated.
 * `evi_scan_jaspar()` failed on every real scan: it read the `searchSeq()`
   result as a list nested by gene, while TFBSTools returns a flat list with
   one element per matrix and sequence. It now uses TFBSTools' own
