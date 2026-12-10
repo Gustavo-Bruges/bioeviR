@@ -34,6 +34,60 @@
   )
 }
 
+#' Connect to the Ensembl BioMart "genes" mart
+#'
+#' Ensembl moved its main site to a new platform and froze BioMart in the
+#' June 2026 archive: www.ensembl.org redirects BioMart GET requests there
+#' but answers the POST requests that `biomaRt::getBM()` sends with
+#' HTTP 405. Two things are needed to reach the archive with biomaRt 2.68:
+#'
+#' 1. Pass `host` explicitly (the `ensembl_host` option). Without it,
+#'    `useEnsembl()` also falls back to the asia and useast mirrors, which
+#'    no longer exist.
+#' 2. Point the Mart back at that host afterwards. The archive's registry
+#'    still names www.ensembl.org, so `useEnsembl()` stores that host in the
+#'    Mart and every query would go to www and get the 405.
+#'
+#' @param dataset Character. BioMart dataset, e.g. `"hsapiens_gene_ensembl"`.
+#' @return A `Mart` object. Aborts with an informative error if the
+#'   connection fails.
+#' @noRd
+.evi_ensembl_mart <- function(dataset, call = rlang::caller_env()) {
+  host <- evi_get_option("ensembl_host")
+  mart <- .evi_safe_call(
+    biomaRt::useEnsembl(biomart = "genes", dataset = dataset, host = host),
+    call = call
+  )
+  if (is.null(mart)) {
+    cli::cli_abort(
+      c("Could not connect to Ensembl BioMart at {.url {host}}.",
+        "i" = "Try again later, or set another BioMart host with
+               {.code evi_set_options(ensembl_host = ...)}."),
+      call = call
+    )
+  }
+  mart@host <- .evi_martservice_url(host)
+  mart
+}
+
+#' Build the BioMart martservice URL for a host
+#'
+#' Same form biomaRt stores in `Mart@host`, e.g.
+#' `"https://jun2026.archive.ensembl.org:443/biomart/martservice"`.
+#'
+#' @param host Character. Scheme and host name, with or without a port or a
+#'   trailing slash.
+#' @noRd
+.evi_martservice_url <- function(host) {
+  host <- sub("/+$", "", host)
+  if (!grepl("^https?://", host)) host <- paste0("https://", host)
+  if (!grepl(":[0-9]+$", host)) {
+    port <- if (startsWith(host, "https://")) "443" else "80"
+    host <- paste0(host, ":", port)
+  }
+  paste0(host, "/biomart/martservice")
+}
+
 #' Batch a vector into chunks of at most n elements
 #' @noRd
 .evi_batch <- function(x, n = 20L) {

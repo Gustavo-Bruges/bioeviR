@@ -61,13 +61,7 @@ evi_get_promoters <- function(genes,
   }
 
   .evi_cache(cache_key, {
-    mart <- .evi_safe_call(
-      biomaRt::useEnsembl(biomart = "genes",
-                          dataset = "hsapiens_gene_ensembl")
-    )
-    if (is.null(mart)) {
-      cli::cli_abort("Could not connect to Ensembl BioMart.")
-    }
+    mart <- .evi_ensembl_mart("hsapiens_gene_ensembl")
 
     cli::cli_inform(
       "Fetching TSS coordinates (hg38, TSS -{upstream}/+{downstream})..."
@@ -89,7 +83,14 @@ evi_get_promoters <- function(genes,
       )
     )
 
-    if (is.null(coords) || nrow(coords) == 0L) {
+    # NULL means the query itself failed: stop rather than return an empty
+    # set, which would look like "no promoters" and hide the failure.
+    if (is.null(coords)) {
+      cli::cli_abort(
+        "The BioMart query for TSS coordinates failed; see the warning above."
+      )
+    }
+    if (nrow(coords) == 0L) {
       cli::cli_warn("No coordinates retrieved from BioMart.")
       return(Biostrings::DNAStringSet())
     }
@@ -123,26 +124,17 @@ evi_get_promoters <- function(genes,
     )
 
     seqs <- purrr::map(seq_len(nrow(coords)), function(i) {
-      row        <- coords[i, ]
-      chr        <- paste0("chr", row$chromosome_name)
-      tss        <- row$transcript_start
-      strand_str <- if (row$strand == 1L) "+" else "-"
-
-      if (strand_str == "+") {
-        start_pos <- max(1L, tss - upstream)
-        end_pos   <- tss + downstream
-      } else {
-        start_pos <- max(1L, tss - downstream)
-        end_pos   <- tss + upstream
-      }
+      row <- coords[i, ]
+      win <- .evi_promoter_window(row$transcript_start, row$transcript_end,
+                                  row$strand, upstream, downstream)
 
       .evi_safe_call(
         BSgenome::getSeq(
           genome_obj,
-          names  = chr,
-          start  = start_pos,
-          end    = end_pos,
-          strand = strand_str
+          names  = paste0("chr", row$chromosome_name),
+          start  = win$start,
+          end    = win$end,
+          strand = win$strand
         ),
         gene   = row$hgnc_symbol,
         silent = TRUE
@@ -163,7 +155,9 @@ evi_get_promoters <- function(genes,
       )
     }
 
-    result        <- do.call(c, seqs[valid])
+    # getSeq() on a single range returns a DNAString; c() on DNAStrings
+    # would concatenate them into one sequence. Build a set, one per gene.
+    result        <- Biostrings::DNAStringSet(seqs[valid])
     names(result) <- coords$hgnc_symbol[valid]
 
     cli::cli_inform(
@@ -461,41 +455,56 @@ evi_grn_to_graph <- function(grn_table, min_rel_score = 0) {
 # Helpers internos
 # -------------------------------------------------------------------------
 
-#' Convert TFBSTools SiteSetList to a tibble using direct slot access
+#' Convert a TFBSTools SiteSetList to a GRN tibble
 #'
-#' Extracts TF name, matrix ID, scores, strand and position from each
-#' SiteSet using TFBSTools accessors, which is faster than the
-#' as(h, "data.frame") coercion used in rbiopatterns.
+#' `searchSeq(<PWMatrixList>, <DNAStringSet>)` returns a flat SiteSetList,
+#' one SiteSet per matrix x sequence (named e.g. `"MA0107.1.TNF"`), not a
+#' list nested by gene. TFBSTools' own data.frame coercion flattens it and
+#' carries the sequence name (`seqnames`), matrix ID and TF name per site.
 #'
 #' @noRd
 .evi_hits_to_tibble <- function(hits) {
-  gene_names <- names(hits)
+  if (length(hits) == 0L) return(.evi_empty_grn_tibble())
+  df <- methods::as(hits, "data.frame")
+  if (nrow(df) == 0L) return(.evi_empty_grn_tibble())
 
-  purrr::map_dfr(gene_names, function(gene) {
-    site_set_list <- hits[[gene]]
-    if (is.null(site_set_list) || length(site_set_list) == 0L) {
-      return(NULL)
-    }
+  tibble::tibble(
+    tf          = as.character(df$TF),
+    tf_id       = as.character(df$ID),
+    target_gene = as.character(df$seqnames),
+    score       = as.numeric(df$absScore),
+    rel_score   = as.numeric(df$relScore),
+    strand      = as.character(df$strand),
+    start       = as.integer(df$start),
+    end         = as.integer(df$end)
+  )
+}
 
-    purrr::map_dfr(seq_along(site_set_list), function(i) {
-      ss <- site_set_list[[i]]
-
-      # Use TFBSTools accessors for fast extraction
-      n <- length(ss)
-      if (n == 0L) return(NULL)
-
-      tibble::tibble(
-        tf          = rep(TFBSTools::name(TFBSTools::Matrix(ss)), n),
-        tf_id       = rep(TFBSTools::ID(TFBSTools::Matrix(ss)), n),
-        target_gene = gene,
-        score       = BiocGenerics::score(ss),
-        rel_score   = TFBSTools::relScore(ss),
-        strand      = as.character(BiocGenerics::strand(ss)),
-        start       = BiocGenerics::start(ss),
-        end         = BiocGenerics::end(ss)
-      )
-    })
-  })
+#' Genomic window of a promoter around the TSS
+#'
+#' The transcription start site is the 5' end of the transcript: the lowest
+#' coordinate (`transcript_start`) on the + strand, but the highest
+#' (`transcript_end`) on the - strand. `upstream` always means 5' of the
+#' TSS in the transcript's own orientation.
+#'
+#' @param transcript_start,transcript_end Integer. BioMart transcript
+#'   coordinates (1-based, `start <= end` on both strands).
+#' @param strand Integer. `1` or `-1`, as BioMart returns it.
+#' @param upstream,downstream Integer. Bases 5' and 3' of the TSS.
+#' @return A list with `start`, `end` (genomic, `start <= end`) and
+#'   `strand` (`"+"` or `"-"`).
+#' @noRd
+.evi_promoter_window <- function(transcript_start, transcript_end, strand,
+                                 upstream, downstream) {
+  if (strand == 1L) {
+    tss <- transcript_start
+    list(start = max(1L, tss - upstream), end = tss + downstream,
+         strand = "+")
+  } else {
+    tss <- transcript_end
+    list(start = max(1L, tss - downstream), end = tss + upstream,
+         strand = "-")
+  }
 }
 
 #' Empty GRN tibble with correct schema

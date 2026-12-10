@@ -16,7 +16,10 @@
   bioeviR.cache_dir     = NULL,    # Cache directory; NULL = in-memory only
   bioeviR.cache_enabled = TRUE,    # Enable memoisation cache
   bioeviR.verbose       = TRUE,    # Show progress messages
-  bioeviR.species       = 9606L    # NCBI taxonomy ID (default: Homo sapiens)
+  bioeviR.species       = 9606L,   # NCBI taxonomy ID (default: Homo sapiens)
+  # Ensembl BioMart host. Ensembl froze BioMart in the June 2026 archive;
+  # www.ensembl.org no longer accepts BioMart queries. See .evi_ensembl_mart().
+  bioeviR.ensembl_host  = "https://jun2026.archive.ensembl.org"
 )
 
 .onLoad <- function(libname, pkgname) {
@@ -57,6 +60,7 @@
 #' | `cache_enabled` | `TRUE` | Enable function result caching |
 #' | `verbose` | `TRUE` | Show progress messages |
 #' | `species` | `9606` | NCBI taxonomy ID |
+#' | `ensembl_host` | `"https://jun2026.archive.ensembl.org"` | Ensembl BioMart host. Ensembl froze BioMart in its June 2026 archive, which is the default |
 #'
 #' @param ... Named options to set (e.g., `string_score = 800`).
 #' @return `evi_set_options()` returns `NULL` invisibly.

@@ -31,6 +31,7 @@ Available options:\tabular{lll}{
    \code{cache_enabled} \tab \code{TRUE} \tab Enable function result caching \cr
    \code{verbose} \tab \code{TRUE} \tab Show progress messages \cr
    \code{species} \tab \code{9606} \tab NCBI taxonomy ID \cr
+   \code{ensembl_host} \tab \code{"https://jun2026.archive.ensembl.org"} \tab Ensembl BioMart host. Ensembl froze BioMart in its June 2026 archive, which is the default \cr
 }
 }
 \examples{

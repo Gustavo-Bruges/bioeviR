@@ -171,6 +171,33 @@ test_that(".evi_empty_grn_tibble() has correct schema", {
   expect_type(t$start,     "integer")
 })
 
+test_that(".evi_hits_to_tibble() flattens a real searchSeq() result", {
+  # Offline: JASPAR2024 is a local SQLite database. searchSeq() on a
+  # PWMatrixList and a DNAStringSet returns a flat SiteSetList (one SiteSet
+  # per matrix x sequence), which the old code mistook for a list nested
+  # by gene, failing on the first real scan.
+  skip_if_not_installed("JASPAR2024")
+  skip_if_not_installed("TFBSTools")
+
+  db  <- JASPAR2024::db(JASPAR2024::JASPAR2024())
+  pwm <- TFBSTools::toPWM(TFBSTools::getMatrixSet(
+    db, opts = list(ID = c("MA0107.1", "MA0144.2"))
+  ))
+  seqs <- withr::with_seed(1, Biostrings::DNAStringSet(c(
+    TNF = paste(sample(c("A", "C", "G", "T"), 500, TRUE), collapse = ""),
+    IL6 = paste(sample(c("A", "C", "G", "T"), 500, TRUE), collapse = "")
+  )))
+  hits <- TFBSTools::searchSeq(pwm, seqs, min.score = "80%", strand = "*")
+
+  grn <- bioeviR:::.evi_hits_to_tibble(hits)
+  expect_named(grn, names(bioeviR:::.evi_empty_grn_tibble()))
+  expect_true(nrow(grn) > 0L)
+  expect_setequal(unique(grn$tf_id), c("MA0107.1", "MA0144.2"))
+  expect_true(all(grn$target_gene %in% c("TNF", "IL6")))
+  expect_true(all(grn$rel_score >= 0.8 & grn$rel_score <= 1))
+  expect_type(grn$start, "integer")
+})
+
 # ---- Integration: GRN -> evidence log ---------------------------------
 
 test_that("GRN edges integrate into evi_network evidence_log", {

@@ -80,12 +80,7 @@ evi_annotate_go <- function(genes,
   }
 
   .evi_cache(cache_key, {
-    mart <- .evi_safe_call(
-      biomaRt::useEnsembl(biomart = "genes", dataset = organism)
-    )
-    if (is.null(mart)) {
-      cli::cli_abort("Could not connect to Ensembl BioMart.")
-    }
+    mart <- .evi_ensembl_mart(organism)
 
     batches <- .evi_batch(genes, n = batch_size)
     if (isTRUE(verbose)) {
@@ -94,6 +89,7 @@ evi_annotate_go <- function(genes,
       )
     }
 
+    n_failed <- 0L
     results <- purrr::map_dfr(seq_along(batches), function(i) {
       batch <- batches[[i]]
       if (isTRUE(verbose)) {
@@ -114,9 +110,22 @@ evi_annotate_go <- function(genes,
           mart    = mart
         )
       )
-      if (is.null(res) || nrow(res) == 0L) return(NULL)
+      if (is.null(res)) {
+        n_failed <<- n_failed + 1L
+        return(NULL)
+      }
+      if (nrow(res) == 0L) return(NULL)
       tibble::as_tibble(res)
     })
+
+    # An empty result because every query failed is an error, not "no
+    # annotations": returning an empty table here hid a broken BioMart
+    # connection from users.
+    if (n_failed == length(batches)) {
+      cli::cli_abort(
+        "Every BioMart query for GO annotations failed; see the warnings above."
+      )
+    }
 
     if (is.null(results) || nrow(results) == 0L) {
       cli::cli_warn("No GO annotations retrieved.")

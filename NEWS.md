@@ -21,6 +21,28 @@
 
 ## Bug fixes
 
+* `evi_annotate_go()`, `evi_get_promoters()`, `evi_scan_jaspar()` and the
+  regulatory layer of `evi_pipeline()` returned empty results. Ensembl froze
+  BioMart in its June 2026 archive and www.ensembl.org now rejects BioMart
+  queries (HTTP 405), while biomaRt 2.68 keeps sending them to www even when
+  given the archive as host. bioeviR now queries the archive, set by the new
+  option `ensembl_host` (default `"https://jun2026.archive.ensembl.org"`).
+* `evi_annotate_go()` and `evi_get_promoters()` now stop with an error when
+  the BioMart query itself fails, instead of returning an empty table that
+  looked like "no results".
+* `evi_get_promoters()` (and so `evi_scan_jaspar()`) took the promoter of
+  genes on the - strand from the 3' end of the transcript: it used
+  `transcript_start` as the TSS on both strands. The TSS on the - strand is
+  `transcript_end`. Transcription factor binding sites computed with earlier
+  development versions should be recomputed for those genes.
+* `evi_get_promoters()` combined the promoters with `c()`, which joins
+  DNAString objects into a single sequence; it now returns one sequence per
+  gene in a DNAStringSet.
+* `evi_scan_jaspar()` failed on every real scan: it read the `searchSeq()`
+  result as a list nested by gene, while TFBSTools returns a flat list with
+  one element per matrix and sequence. It now uses TFBSTools' own
+  data.frame coercion.
+
 * `evi_network_proximity()` now measures distances in edges. It used to pass
   the edge `weight` (a confidence score) to igraph as a path length, so
   well-supported interactions counted as longer paths and distances could
