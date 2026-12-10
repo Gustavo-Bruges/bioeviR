@@ -16,7 +16,10 @@ evi_build_network(
 \arguments{
 \item{ppi_graph}{\code{igraph} from \code{\link[=evi_string_network]{evi_string_network()}}. Can be \code{NULL}.}
 
-\item{grn_table}{Tibble from \code{\link[=evi_scan_jaspar]{evi_scan_jaspar()}}. Can be \code{NULL}.}
+\item{grn_table}{Tibble from \code{\link[=evi_scan_jaspar]{evi_scan_jaspar()}}. Can be \code{NULL}. Binding
+sites of the same TF on the same gene become a single edge, with the
+best site's \code{rel_score} as \code{weight} and the number of sites as edge
+attribute \code{n_sites}.}
 
 \item{cooc_mat}{Matrix from \code{\link[=evi_cooccurrence]{evi_cooccurrence()}}. Can be \code{NULL}.}
 

@@ -89,6 +89,48 @@ test_that("evi_build_network() GRN rel_score not divided by 100", {
   expect_true(all(grn_w > 0.5))  # values are 0.92, 0.88, 0.86
 })
 
+test_that("evi_build_network() makes one GRN edge per TF-gene pair", {
+  # Three RELA sites on TNF, one on IL6: two edges, not four
+  grn <- tibble::tibble(
+    tf          = c("RELA", "RELA", "RELA", "RELA"),
+    tf_id       = c("MA001", "MA001", "MA002", "MA001"),
+    target_gene = c("TNF", "TNF", "TNF", "IL6"),
+    score       = c(10, 12, 11, 9),
+    rel_score   = c(0.86, 0.95, 0.90, 0.88),
+    strand      = c("+", "-", "+", "+"),
+    start       = c(10L, 50L, 90L, 30L),
+    end         = c(20L, 60L, 100L, 40L)
+  )
+  g  <- evi_build_network(grn_table = grn)
+  el <- igraph::as_data_frame(g, what = "edges")
+  el <- el[order(el$to), ]
+
+  expect_equal(nrow(el), 2L)
+  expect_equal(el$to, c("IL6", "TNF"))
+  expect_equal(el$weight, c(0.88, 0.95))   # best site per pair
+  expect_equal(el$n_sites, c(1L, 3L))
+})
+
+test_that("evi_pipeline() logs regulatory evidence on the [0, 1] scale", {
+  # rel_score is a proportion; the pipeline used to divide it by 100.
+  grn <- tibble::tibble(
+    tf = c("RELA", "RELA", "SP1"), tf_id = c("MA001", "MA001", "MA002"),
+    target_gene = c("TNF", "TNF", "IL6"), score = c(12, 10, 11),
+    rel_score = c(0.95, 0.86, 0.90), strand = c("+", "-", "+"),
+    start = c(10L, 50L, 30L), end = c(20L, 60L, 40L)
+  )
+  local_mocked_bindings(evi_scan_jaspar = function(...) grn)
+
+  net <- suppressMessages(
+    evi_pipeline(c("TNF", "IL6"), steps = c("regulatory", "network"))
+  )
+  log <- net$evidence_log[net$evidence_log$evidence_type == "regulatory", ]
+
+  expect_equal(nrow(log), 2L)                       # one per TF-gene pair
+  expect_equal(sort(log$confidence_score), c(0.90, 0.95))
+  expect_equal(nrow(net$layers$regulatory), 3L)     # sites kept in the layer
+})
+
 test_that("evi_build_network() returns empty graph when no layers", {
   g <- suppressWarnings(evi_build_network())
   expect_equal(igraph::vcount(g), 0L)

@@ -38,6 +38,15 @@
 * `evi_get_promoters()` combined the promoters with `c()`, which joins
   DNAString objects into a single sequence; it now returns one sequence per
   gene in a DNAStringSet.
+* `evi_pipeline()` logged regulatory evidence with `rel_score / 100`, but
+  `rel_score` is already a proportion, so regulatory confidence scores were
+  100 times too small (about 0.009 instead of 0.85-1).
+* The regulatory layer now has one edge per TF-gene pair instead of one per
+  binding site, in `evi_build_network()` and in the evidence log of
+  `evi_pipeline()`. The edge keeps the best site's `rel_score` as `weight`
+  and the number of sites as `n_sites`. For 15 inflammation genes this cut
+  the network from 98207 to 9930 edges. `evi_scan_jaspar()` still returns
+  one row per site.
 * `evi_annotate_uniprot()` returned isoforms instead of the canonical
   entry for many genes: it took the first entry from UniProt, which often
   lists isoforms first (STAT3 got P40763-2 rather than P40763). It now

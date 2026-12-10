@@ -150,21 +150,26 @@ evi_pipeline <- function(genes,
     cli::cli_h2("[4/5] TF-target regulatory layer (JASPAR2024)")
     grn <- evi_scan_jaspar(net$genes, min_score = jaspar_score)
 
+    # One evidence record per TF-gene pair, matching the network edges.
+    # rel_score is already a proportion in [0, 1].
     reg_edges <- NULL
+    n_pairs   <- 0L
     if (!is.null(grn) && nrow(grn) > 0) {
+      pairs     <- .evi_grn_pairs(grn)
+      n_pairs   <- nrow(pairs)
       reg_edges <- evi_edge(
-        source           = grn$tf,
-        target           = grn$target_gene,
+        source           = pairs$tf,
+        target           = pairs$target_gene,
         relationship     = "TF_target",
         evidence_type    = "regulatory",
         evidence_source  = "JASPAR2024",
-        confidence_score = grn$rel_score / 100
+        confidence_score = pairs$rel_score
       )
     }
 
     net <- evi_add_layer(net, "regulatory", data = grn, edges = reg_edges)
     cli::cli_inform(
-      "  TF-target edges: {nrow(grn)} | Unique TFs: {length(unique(grn$tf))}"
+      "  Binding sites: {nrow(grn)} | TF-target pairs: {n_pairs} | Unique TFs: {length(unique(grn$tf))}"
     )
   }
 

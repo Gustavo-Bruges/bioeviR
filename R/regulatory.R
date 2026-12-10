@@ -480,6 +480,30 @@ evi_grn_to_graph <- function(grn_table, min_rel_score = 0) {
   )
 }
 
+#' Collapse TF binding sites to one row per TF-gene pair
+#'
+#' [evi_scan_jaspar()] returns one row per binding site, so a TF usually
+#' appears many times on the same promoter (133404 sites but 9772 TF-gene
+#' pairs for 15 inflammation genes). Used as network edges, sites made the
+#' regulatory layer 99.8% of the graph and drove every topology metric.
+#' Each pair keeps its best site: `rel_score` is the maximum, `tf_id` the
+#' matrix of that site, and `n_sites` the number of sites.
+#'
+#' @param grn_table Tibble returned by [evi_scan_jaspar()].
+#' @return A tibble with columns `tf`, `target_gene`, `tf_id`, `rel_score`,
+#'   `n_sites`, one row per TF-gene pair.
+#' @noRd
+.evi_grn_pairs <- function(grn_table) {
+  grn_table |>
+    dplyr::group_by(.data$tf, .data$target_gene) |>
+    dplyr::summarise(
+      tf_id     = .data$tf_id[which.max(.data$rel_score)],
+      rel_score = max(.data$rel_score),
+      n_sites   = dplyr::n(),
+      .groups   = "drop"
+    )
+}
+
 #' Genomic window of a promoter around the TSS
 #'
 #' The transcription start site is the 5' end of the transcript: the lowest

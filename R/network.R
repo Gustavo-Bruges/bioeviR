@@ -17,7 +17,10 @@
 #' is retained and `edge_type` records the highest-confidence source.
 #'
 #' @param ppi_graph `igraph` from [evi_string_network()]. Can be `NULL`.
-#' @param grn_table Tibble from [evi_scan_jaspar()]. Can be `NULL`.
+#' @param grn_table Tibble from [evi_scan_jaspar()]. Can be `NULL`. Binding
+#'   sites of the same TF on the same gene become a single edge, with the
+#'   best site's `rel_score` as `weight` and the number of sites as edge
+#'   attribute `n_sites`.
 #' @param cooc_mat Matrix from [evi_cooccurrence()]. Can be `NULL`.
 #' @param cooc_min Numeric. Minimum co-occurrence count for edge inclusion.
 #'   Default `2`.
@@ -77,13 +80,16 @@ evi_build_network <- function(ppi_graph      = NULL,
 
   # --- GRN layer (TF-target) ---------------------------------------------
   if (!is.null(grn_table) && nrow(grn_table) > 0L) {
+    # One edge per TF-gene pair, not per binding site: see .evi_grn_pairs()
+    pairs  <- .evi_grn_pairs(grn_table)
     grn_el <- tibble::tibble(
-      from            = grn_table$tf,
-      to              = grn_table$target_gene,
-      weight          = grn_table$rel_score,   # already in [0,1]
+      from            = pairs$tf,
+      to              = pairs$target_gene,
+      weight          = pairs$rel_score,   # already in [0,1]
       edge_type       = "TF_target",
-      evidence_source = "JASPAR2024"
-    ) |> dplyr::distinct()
+      evidence_source = "JASPAR2024",
+      n_sites         = pairs$n_sites
+    )
 
     edge_list[["grn"]] <- grn_el
     all_nodes <- union(all_nodes, c(grn_el$from, grn_el$to))
