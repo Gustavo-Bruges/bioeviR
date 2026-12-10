@@ -480,6 +480,35 @@ evi_grn_to_graph <- function(grn_table, min_rel_score = 0) {
   )
 }
 
+#' Restrict a GRN table to the TFs that enter the network
+#'
+#' JASPAR scans every vertebrate matrix against every promoter, and motif
+#' matches are so common in a 2.2-kb promoter that about 800 TFs reach each
+#' one, even at a 95% score. Integrated as they are, these TFs made 95-98%
+#' of the network edges and every topology metric reflected them.
+#' `"gene_set"` keeps only TFs that are themselves in the analysed gene
+#' set; `"all"` keeps every TF.
+#'
+#' TF names are upper-cased first: matrices derived from mouse are named
+#' in mouse case (`"Irf1"`), so without this IRF1 the TF and IRF1 the gene
+#' were two unconnected nodes. Heterodimer matrices (`"FOS::JUN"`) never
+#' match a gene symbol, so `"gene_set"` leaves them out.
+#'
+#' @param grn_table Tibble returned by [evi_scan_jaspar()].
+#' @param tf_scope Character. `"gene_set"` or `"all"`.
+#' @param genes Character. The gene set. Default: the scanned genes
+#'   (`target_gene`).
+#' @noRd
+.evi_scope_grn <- function(grn_table, tf_scope = c("gene_set", "all"),
+                           genes = NULL) {
+  tf_scope <- match.arg(tf_scope)
+  if (is.null(grn_table) || nrow(grn_table) == 0L) return(grn_table)
+  grn_table$tf <- toupper(grn_table$tf)
+  if (tf_scope == "all") return(grn_table)
+  if (is.null(genes)) genes <- unique(grn_table$target_gene)
+  grn_table[grn_table$tf %in% toupper(genes), , drop = FALSE]
+}
+
 #' Collapse TF binding sites to one row per TF-gene pair
 #'
 #' [evi_scan_jaspar()] returns one row per binding site, so a TF usually

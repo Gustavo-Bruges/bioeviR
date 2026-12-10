@@ -12,6 +12,7 @@ evi_pipeline(
   jaspar_score = evi_get_option("jaspar_score"),
   cooc_min = 2L,
   community_method = "louvain",
+  tf_scope = c("gene_set", "all"),
   steps = c("literature", "functional", "ppi", "regulatory", "network")
 )
 }
@@ -36,6 +37,11 @@ Default: 2.}
 \item{community_method}{Character. Community detection algorithm passed
 to \code{\link[=evi_topology]{evi_topology()}}. One of \code{"louvain"}, \code{"walktrap"}. Default:
 \code{"louvain"}.}
+
+\item{tf_scope}{Character. Which JASPAR TFs enter the network and the
+evidence log: \code{"gene_set"} (default, only TFs among \code{genes}) or
+\code{"all"}. See \code{\link[=evi_build_network]{evi_build_network()}}. The regulatory layer always keeps
+every binding site found.}
 
 \item{steps}{Character vector. Pipeline steps to execute. Any subset of:
 \code{c("literature", "functional", "ppi", "regulatory", "network")}.

@@ -30,6 +30,16 @@
 #'   between the same node pair, keeping `weight = max` and
 #'   `edge_type = first`. If `FALSE` (default), parallel edges from
 #'   different layers are preserved.
+#' @param tf_scope Character. Which TFs from `grn_table` enter the network.
+#'   `"gene_set"` (default) keeps only TFs that are themselves among the
+#'   scanned genes, so the regulatory layer links genes of the set.
+#'   `"all"` keeps every JASPAR TF: motif matches are so common that about
+#'   800 TFs reach each promoter, and they then dominate the network and
+#'   its topology. Use `"all"` to explore candidate external regulators;
+#'   [evi_tf_summary()] on the `evi_scan_jaspar()` result ranks them without
+#'   adding them to the graph. TF names are upper-cased so that
+#'   mouse-derived matrix names (`"Irf1"`) match gene symbols; heterodimer
+#'   matrices (`"FOS::JUN"`) are only kept with `"all"`.
 #'
 #' @return An `igraph` with vertex attributes `name`, `node_type` and
 #'   edge attributes `weight`, `edge_type`, `evidence_source`.
@@ -47,7 +57,9 @@ evi_build_network <- function(ppi_graph      = NULL,
                                cooc_mat       = NULL,
                                cooc_min       = 2L,
                                directed       = FALSE,
-                               simplify_multi = FALSE) {
+                               simplify_multi = FALSE,
+                               tf_scope       = c("gene_set", "all")) {
+  tf_scope   <- match.arg(tf_scope)
   edge_list  <- list()
   all_nodes  <- character()
   node_types <- character()
@@ -79,6 +91,8 @@ evi_build_network <- function(ppi_graph      = NULL,
   }
 
   # --- GRN layer (TF-target) ---------------------------------------------
+  # Which TFs enter the network: see .evi_scope_grn()
+  grn_table <- .evi_scope_grn(grn_table, tf_scope)
   if (!is.null(grn_table) && nrow(grn_table) > 0L) {
     # One edge per TF-gene pair, not per binding site: see .evi_grn_pairs()
     pairs  <- .evi_grn_pairs(grn_table)

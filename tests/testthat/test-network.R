@@ -54,7 +54,8 @@ test_that("evi_build_network() builds from PPI only", {
 })
 
 test_that("evi_build_network() adds GRN layer with TF nodes", {
-  g <- evi_build_network(ppi_graph = .make_ppi(), grn_table = .make_grn_tbl())
+  g <- evi_build_network(ppi_graph = .make_ppi(), grn_table = .make_grn_tbl(),
+                         tf_scope = "all")
   nodes <- igraph::V(g)$name
   expect_true("RELA" %in% nodes)
   expect_true("SP1"  %in% nodes)
@@ -82,7 +83,7 @@ test_that("evi_build_network() normalizes cooc weights to [0,1]", {
 })
 
 test_that("evi_build_network() GRN rel_score not divided by 100", {
-  g <- evi_build_network(grn_table = .make_grn_tbl())
+  g <- evi_build_network(grn_table = .make_grn_tbl(), tf_scope = "all")
   grn_w <- igraph::E(g)$weight[igraph::E(g)$edge_type == "TF_target"]
   # rel_score in grn is already in [0,1]; should stay there
   expect_true(all(grn_w >= 0 & grn_w <= 1))
@@ -101,7 +102,7 @@ test_that("evi_build_network() makes one GRN edge per TF-gene pair", {
     start       = c(10L, 50L, 90L, 30L),
     end         = c(20L, 60L, 100L, 40L)
   )
-  g  <- evi_build_network(grn_table = grn)
+  g  <- evi_build_network(grn_table = grn, tf_scope = "all")
   el <- igraph::as_data_frame(g, what = "edges")
   el <- el[order(el$to), ]
 
@@ -122,13 +123,76 @@ test_that("evi_pipeline() logs regulatory evidence on the [0, 1] scale", {
   local_mocked_bindings(evi_scan_jaspar = function(...) grn)
 
   net <- suppressMessages(
-    evi_pipeline(c("TNF", "IL6"), steps = c("regulatory", "network"))
+    evi_pipeline(c("TNF", "IL6"), steps = c("regulatory", "network"),
+                 tf_scope = "all")
   )
   log <- net$evidence_log[net$evidence_log$evidence_type == "regulatory", ]
 
   expect_equal(nrow(log), 2L)                       # one per TF-gene pair
   expect_equal(sort(log$confidence_score), c(0.90, 0.95))
   expect_equal(nrow(net$layers$regulatory), 3L)     # sites kept in the layer
+})
+
+# ---- tf_scope ------------------------------------------------------------
+
+# Scanned genes (targets): SOCS3, IL6, STAT3, IRF1. STAT3 and Irf1
+# (mouse-case matrix name) are among them; SP1 and the FOS::JUN
+# heterodimer are not.
+.make_scoped_grn <- function() {
+  tibble::tibble(
+    tf          = c("STAT3", "STAT3", "Irf1", "SP1", "FOS::JUN", "SP1"),
+    tf_id       = c("MA0144.2", "MA0144.2", "MA0050.2", "MA0079.3",
+                    "MA0099.3", "MA0079.3"),
+    target_gene = c("SOCS3", "IL6", "STAT3", "IL6", "SOCS3", "IRF1"),
+    score       = c(12, 11, 10, 11, 9, 10),
+    rel_score   = c(0.97, 0.90, 0.91, 0.93, 0.88, 0.89),
+    strand      = c("+", "-", "+", "+", "-", "+"),
+    start       = c(10L, 40L, 70L, 30L, 90L, 15L),
+    end         = c(20L, 50L, 80L, 40L, 100L, 25L)
+  )
+}
+
+test_that("evi_build_network() keeps only gene-set TFs by default", {
+  g  <- evi_build_network(grn_table = .make_scoped_grn())
+  el <- igraph::as_data_frame(g, what = "edges")
+
+  expect_setequal(paste(el$from, el$to),
+                  c("STAT3 SOCS3", "STAT3 IL6", "IRF1 STAT3"))
+  expect_false(any(c("SP1", "FOS::JUN") %in% igraph::V(g)$name))
+})
+
+test_that("evi_build_network() merges mouse-case TF names with the gene", {
+  # Irf1 the TF must be the same node as a gene called IRF1, not a new one
+  grn <- .make_scoped_grn()
+  grn <- rbind(grn, transform(grn[1, ], tf = "STAT3", target_gene = "IRF1"))
+  g   <- evi_build_network(grn_table = grn)
+
+  expect_true("IRF1" %in% igraph::V(g)$name)
+  expect_false("Irf1" %in% igraph::V(g)$name)
+  expect_equal(igraph::degree(g, "IRF1")[[1]], 2)   # IRF1 -> STAT3, STAT3 -> IRF1
+})
+
+test_that("evi_build_network() keeps every TF with tf_scope = 'all'", {
+  g <- evi_build_network(grn_table = .make_scoped_grn(), tf_scope = "all")
+  expect_true(all(c("SP1", "FOS::JUN", "IRF1") %in% igraph::V(g)$name))
+  expect_equal(igraph::ecount(g), 6L)
+})
+
+test_that("evi_pipeline() applies tf_scope to the graph and the log alike", {
+  grn <- .make_scoped_grn()
+  local_mocked_bindings(evi_scan_jaspar = function(...) grn)
+
+  net <- suppressMessages(
+    evi_pipeline(c("STAT3", "IRF1", "SOCS3", "IL6"),
+                 steps = c("regulatory", "network"))
+  )
+  log <- net$evidence_log[net$evidence_log$evidence_type == "regulatory", ]
+  el  <- igraph::as_data_frame(net$graph, what = "edges")
+
+  expect_setequal(paste(log$source, log$target),
+                  c("STAT3 SOCS3", "STAT3 IL6", "IRF1 STAT3"))
+  expect_setequal(paste(el$from, el$to), paste(log$source, log$target))
+  expect_equal(nrow(net$layers$regulatory), 6L)     # all sites kept
 })
 
 test_that("evi_build_network() returns empty graph when no layers", {
@@ -142,7 +206,8 @@ test_that("evi_build_network() node_type precedence: drug_target > TF > gene", {
   igraph::V(ppi)$node_type[igraph::V(ppi)$name == "TNF"] <- "drug_target"
 
   # GRN has TNF as a target (gene role) and RELA as TF
-  g <- evi_build_network(ppi_graph = ppi, grn_table = .make_grn_tbl())
+  g <- evi_build_network(ppi_graph = ppi, grn_table = .make_grn_tbl(),
+                          tf_scope = "all")
 
   tnf_type <- igraph::V(g)$node_type[igraph::V(g)$name == "TNF"]
   expect_equal(tnf_type, "drug_target")  # drug_target wins

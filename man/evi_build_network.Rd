@@ -10,7 +10,8 @@ evi_build_network(
   cooc_mat = NULL,
   cooc_min = 2L,
   directed = FALSE,
-  simplify_multi = FALSE
+  simplify_multi = FALSE,
+  tf_scope = c("gene_set", "all")
 )
 }
 \arguments{
@@ -33,6 +34,17 @@ Default \code{2}.}
 between the same node pair, keeping \code{weight = max} and
 \code{edge_type = first}. If \code{FALSE} (default), parallel edges from
 different layers are preserved.}
+
+\item{tf_scope}{Character. Which TFs from \code{grn_table} enter the network.
+\code{"gene_set"} (default) keeps only TFs that are themselves among the
+scanned genes, so the regulatory layer links genes of the set.
+\code{"all"} keeps every JASPAR TF: motif matches are so common that about
+800 TFs reach each promoter, and they then dominate the network and
+its topology. Use \code{"all"} to explore candidate external regulators;
+\code{\link[=evi_tf_summary]{evi_tf_summary()}} on the \code{evi_scan_jaspar()} result ranks them without
+adding them to the graph. TF names are upper-cased so that
+mouse-derived matrix names (\code{"Irf1"}) match gene symbols; heterodimer
+matrices (\code{"FOS::JUN"}) are only kept with \code{"all"}.}
 }
 \value{
 An \code{igraph} with vertex attributes \code{name}, \code{node_type} and

@@ -19,7 +19,22 @@
   `evi_export_gml()`, `evi_export_tables()`).
 * End-to-end workflow in `evi_pipeline()`.
 
+* New argument `tf_scope` in `evi_build_network()` and `evi_pipeline()`.
+  The default, `"gene_set"`, adds to the network only the JASPAR TFs that
+  are themselves in the analysed gene set. Motif matches are so common that
+  about 800 TFs reach every promoter, even at a 95% score; with all of them
+  (`tf_scope = "all"`, the previous behaviour) TF-target edges were 98% of
+  the network and every topology metric reflected them. For 15
+  inflammation genes, `"gene_set"` gives 15 nodes and 222 edges split
+  33% / 40% / 27% between literature, PPI and regulatory evidence.
+  `evi_scan_jaspar()` still returns every TF, and `evi_tf_summary()` ranks
+  candidate external regulators.
+
 ## Bug fixes
+
+* JASPAR TF names are upper-cased when building the network. Matrices
+  derived from mouse carry mouse-case names (`"Irf1"`), so IRF1 the TF and
+  IRF1 the gene were two unconnected nodes.
 
 * `evi_annotate_go()`, `evi_get_promoters()`, `evi_scan_jaspar()` and the
   regulatory layer of `evi_pipeline()` returned empty results. Ensembl froze

@@ -23,6 +23,10 @@
 #' @param community_method Character. Community detection algorithm passed
 #'   to [evi_topology()]. One of `"louvain"`, `"walktrap"`. Default:
 #'   `"louvain"`.
+#' @param tf_scope Character. Which JASPAR TFs enter the network and the
+#'   evidence log: `"gene_set"` (default, only TFs among `genes`) or
+#'   `"all"`. See [evi_build_network()]. The regulatory layer always keeps
+#'   every binding site found.
 #' @param steps Character vector. Pipeline steps to execute. Any subset of:
 #'   `c("literature", "functional", "ppi", "regulatory", "network")`.
 #'   Default: all five steps.
@@ -57,9 +61,11 @@ evi_pipeline <- function(genes,
                           jaspar_score     = evi_get_option("jaspar_score"),
                           cooc_min         = 2L,
                           community_method = "louvain",
+                          tf_scope         = c("gene_set", "all"),
                           steps            = c("literature", "functional",
                                                "ppi", "regulatory",
                                                "network")) {
+  tf_scope <- match.arg(tf_scope)
 
   valid_steps <- c("literature", "functional", "ppi", "regulatory", "network")
   unknown     <- setdiff(steps, valid_steps)
@@ -154,8 +160,9 @@ evi_pipeline <- function(genes,
     # rel_score is already a proportion in [0, 1].
     reg_edges <- NULL
     n_pairs   <- 0L
-    if (!is.null(grn) && nrow(grn) > 0) {
-      pairs     <- .evi_grn_pairs(grn)
+    scoped <- .evi_scope_grn(grn, tf_scope, genes = net$genes)
+    if (!is.null(scoped) && nrow(scoped) > 0) {
+      pairs     <- .evi_grn_pairs(scoped)
       n_pairs   <- nrow(pairs)
       reg_edges <- evi_edge(
         source           = pairs$tf,
@@ -169,7 +176,7 @@ evi_pipeline <- function(genes,
 
     net <- evi_add_layer(net, "regulatory", data = grn, edges = reg_edges)
     cli::cli_inform(
-      "  Binding sites: {nrow(grn)} | TF-target pairs: {n_pairs} | Unique TFs: {length(unique(grn$tf))}"
+      "  Binding sites: {nrow(grn)} | Unique TFs: {length(unique(grn$tf))} | TF-target pairs in the network ({tf_scope}): {n_pairs}"
     )
   }
 
@@ -185,9 +192,14 @@ evi_pipeline <- function(genes,
 
     net$graph <- evi_build_network(
       ppi_graph = net$layers$ppi,
-      grn_table = net$layers$regulatory,
+      # Scope against net$genes here, as for the evidence log above, so the
+      # graph and the log hold the same TF-target pairs even if some
+      # promoters could not be retrieved; "all" then adds no filter.
+      grn_table = .evi_scope_grn(net$layers$regulatory, tf_scope,
+                                 genes = net$genes),
       cooc_mat  = cooc_mat,
-      cooc_min  = cooc_min
+      cooc_min  = cooc_min,
+      tf_scope  = "all"
     )
 
     net$topology <- evi_topology(
